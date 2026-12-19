@@ -118,12 +118,13 @@ export default function App() {
       id < 0 ? "DotPDF · Alat PDF gratis" : tools[id][1] + " · DotPDF";
     window.scrollTo(0, 0);
     window.addEventListener("popstate", pop);
-    document.addEventListener("click", close);
+    // Check containment before React swaps the menu icon and detaches the click target.
+    document.addEventListener("click", close, true);
     document.addEventListener("keydown", esc);
     window.addEventListener("beforeunload", warn);
     return () => {
       window.removeEventListener("popstate", pop);
-      document.removeEventListener("click", close);
+      document.removeEventListener("click", close, true);
       document.removeEventListener("keydown", esc);
       window.removeEventListener("beforeunload", warn);
     };
@@ -210,7 +211,7 @@ export default function App() {
                 di perangkatmu
                 <b />
               </h1>
-              <p>Gratis, tanpa akun, dan tanpa mengunggah file ke server.</p>
+              <p>Gabung, pisah, atau kompres PDF gratis tanpa perlu daftar.</p>
               <Stack />
             </section>
             <section className="cards">
