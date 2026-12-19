@@ -26,7 +26,7 @@ export type Settings = {
   paper: string;
   orientation: string;
   margin: number;
-  mode: string;
+  mode: import('./split').Mode;
   scale: number;
 };
 export async function render(pdf: PDFDocumentProxy, n: number, width: number) {
@@ -108,24 +108,7 @@ export async function processFiles(
       }),
       count: pdf.getPageCount(),
     });
-  if (id === 1) {
-    for (const s of items) {
-      signal.throwIfAborted();
-      const src = await PDFDocument.load(await s.file.arrayBuffer());
-      const sets =
-        settings.mode === "each"
-          ? src.getPageIndices().map((n) => [n])
-          : (settings.mode === "group" ? groups : [groups.flat()]).map((g) =>
-              g.map((n) => n - 1),
-            );
-      for (const [i, set] of sets.entries()) {
-        signal.throwIfAborted();
-        const out = await PDFDocument.create();
-        for (const p of await out.copyPages(src, set)) out.addPage(p);
-        await save(out, name + (sets.length > 1 ? "-" + (i + 1) : ""));
-      }
-    }
-  } else if (id === 3) {
+  if (id === 3) {
     for (const s of items) {
       signal.throwIfAborted();
       const img = await createImageBitmap(s.file);

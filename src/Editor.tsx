@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { Stamp } from "./Art";
 import { merge, pdfName } from "./merge";
+import { parsePages, split, splitName } from "./split";
+import { PagePicker, GroupPreview } from "./PagePicker";
 import Sign from "./Sign";
 import {
   read,
@@ -189,12 +191,14 @@ export default function Editor({
     drag = useRef(-1),
     controller = useRef<AbortController | null>(null);
   const merging = id === 0,
+    splitting = id === 1,
     image = id === 3,
     many = image || id === 0,
     sign = id === 5,
     first = items[0],
     total = items.reduce((a, f) => a + f.count, 0),
-    groups = merging ? [] : ranges(input, total);
+    selection = splitting ? parsePages(input, total, opt.mode) : null,
+    groups = selection?.groups ?? (merging ? [] : ranges(input, total));
   const [target, highlight] = useState(-1);
   useEffect(() => {
     const pool = session.current;
@@ -293,17 +297,23 @@ export default function Editor({
     fail("");
     wait("Memproses file…");
     try {
-      const output = merging
-        ? await merge(items, name, abort.signal, wait)
-        : await processFiles(
-            id,
-            items,
-            opt,
-            groups,
-            ink,
-            name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
+      const output = splitting
+        ? await split(
+            { file: first.file, total, groups, name: splitName(name) },
             abort.signal,
-          );
+            wait,
+          )
+        : merging
+          ? await merge(items, name, abort.signal, wait)
+          : await processFiles(
+              id,
+              items,
+              opt,
+              groups,
+              ink,
+              name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
+              abort.signal,
+            );
       if (!abort.signal.aborted) {
         result(output);
         window.scrollTo(0, 0);
@@ -311,7 +321,7 @@ export default function Editor({
     } catch (reason) {
       if (!abort.signal.aborted)
         fail(
-          merging && reason instanceof Error
+          (merging || splitting) && reason instanceof Error
             ? reason.message
             : "File gagal diproses. Coba kurangi ukuran atau jumlah halaman.",
         );
@@ -349,7 +359,8 @@ export default function Editor({
     );
   }
   const invalid =
-    ((id === 1 && opt.mode !== "each") || id === 4) && !groups.length;
+    (splitting && (!groups.length || !splitName(name))) ||
+    (id === 4 && !groups.length);
   if (out)
     return (
       <Result
@@ -388,6 +399,20 @@ export default function Editor({
           {title}
           <b />
         </h1>
+        {first && splitting && (
+          <button
+            className="outline"
+            onClick={() => {
+              release(first);
+              session.current.delete(first);
+              replace([]);
+              fail("");
+              update({ ...opt, mode: "select" });
+            }}
+          >
+            Ganti file
+          </button>
+        )}
         {first && many && (
           <button className="outline" onClick={() => picker.current?.click()}>
             <Plus />
@@ -459,7 +484,14 @@ export default function Editor({
             }
           }}
         >
-          {sign ? (
+          {splitting ? (
+            <PagePicker
+              source={first}
+              groups={groups}
+              mode={opt.mode}
+              change={range}
+            />
+          ) : sign ? (
             <Sign source={first} ink={ink} change={change} />
           ) : (
             <div className={many ? "list" : "single"}>
@@ -613,24 +645,42 @@ export default function Editor({
                     </p>
                   </div>
                 )}
-                {id === 1 &&
+                {splitting &&
                   options("mode", "Mode", {
                     select: "Ambil halaman",
                     group: "Pisah per rentang",
                     each: "Setiap halaman",
                   })}
-                {((id === 1 && opt.mode !== "each") || id === 4) && (
+                {((splitting && opt.mode !== "each") || id === 4) && (
                   <label>
                     Halaman
                     <input
                       value={input}
                       placeholder="1-3,5"
+                      aria-invalid={!!selection?.error}
+                      aria-describedby={splitting ? "range-help" : undefined}
                       onChange={(e) => range(e.target.value)}
                     />
-                    {invalid
-                      ? "Periksa rentang halaman."
-                      : groups.flat().length + " halaman dipilih"}
+                    {selection ? (
+                      <span
+                        id="range-help"
+                        aria-live="polite"
+                        className={selection.error ? "split-error" : "hint"}
+                      >
+                        {selection.error ||
+                          (opt.mode === "group"
+                            ? "Pisahkan tiap kelompok dengan koma, misalnya 1-2,5."
+                            : "Pilih halaman di pratinjau atau ketik rentang.")}
+                      </span>
+                    ) : invalid ? (
+                      "Periksa rentang halaman."
+                    ) : (
+                      groups.flat().length + " halaman dipilih"
+                    )}
                   </label>
+                )}
+                {splitting && !!groups.length && (
+                  <GroupPreview groups={groups} />
                 )}
                 {image && (
                   <>
@@ -676,15 +726,21 @@ export default function Editor({
                 )}
                 <label>
                   Nama file hasil
-                  <span className={merging ? "pdf-name" : undefined}>
+                  <span
+                    className={merging || splitting ? "pdf-name" : undefined}
+                  >
                     <input
                       value={name}
                       onChange={(e) => rename(e.target.value)}
                       onBlur={() => {
                         if (merging) rename(pdfName(name));
+                        if (splitting) rename(splitName(name));
                       }}
                     />
                     {merging && <span>.pdf</span>}
+                    {splitting && (
+                      <span>{groups.length > 1 ? ".zip" : ".pdf"}</span>
+                    )}
                   </span>
                 </label>
               </>
@@ -694,7 +750,8 @@ export default function Editor({
                 Tambahkan satu PDF lagi untuk menggabungkan file.
               </p>
             )}
-            {merging && !pdfName(name) && (
+            {((merging && !pdfName(name)) ||
+              (splitting && !splitName(name))) && (
               <p className="hint">Isi nama file hasil.</p>
             )}
             <button
@@ -711,10 +768,10 @@ export default function Editor({
               {sign ? "Terapkan tanda tangan" : title}
               {!sign && <ArrowRight />}
             </button>
-            {merging && (
+            {(merging || splitting) && (
               <p className="hint">
                 Formulir interaktif dan tanda tangan digital mungkin tidak
-                berfungsi setelah digabung.
+                berfungsi setelah PDF diproses.
               </p>
             )}
             {privacy}
