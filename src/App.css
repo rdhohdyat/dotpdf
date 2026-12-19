@@ -166,8 +166,9 @@ aside .primary {
   color: black;
 }
 .sample img {
-  width: 130px;
-  max-height: 62px;
+  width: min(92px, 20vw);
+  height: 44px;
+  object-fit: contain;
 }
 .sign .outline {
   margin-top: 16px;
@@ -496,5 +497,76 @@ canvas {
   }
   .merging .list article[draggable] {
     grid-template-columns: 32px 58px minmax(0, 1fr);
+  }
+}
+
+.paper img {
+  height: 100%;
+}
+.ink.active {
+  z-index: 1;
+}
+.ink span::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.sample:has([aria-pressed="true"]) {
+  border-color: var(--red);
+}
+.sample button:first-child {
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.sample {
+  gap: 4px;
+}
+.adjust {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.adjust button,
+.draw-actions button {
+  min-height: 44px;
+}
+.adjust button:nth-child(5) {
+  border-left: 1px solid var(--border);
+}
+.signature-dialog canvas {
+  touch-action: none;
+  border: 0;
+  outline: 1px solid var(--border);
+  margin-bottom: 0;
+}
+.signature-dialog .colors {
+  padding: 6px 0;
+  border-bottom: 0;
+  font-size: 14px;
+}
+.draw-actions {
+  margin-top: 18px;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.draw-actions .primary {
+  padding: 8px 12px;
+  font-size: 15px;
+}
+.signature-dialog .outline {
+  margin-top: 4px;
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .signature-dialog {
+    padding: 16px;
+  }
+  .signing .bar {
+    flex-wrap: wrap;
   }
 }
