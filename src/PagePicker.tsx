@@ -2,7 +2,39 @@ import { useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { render, type Source } from "./pdf";
 import { describe, togglePage, type Mode } from "./split";
+import { imageSize } from "./pdfToImages";
 import "./Split.css";
+
+function Dimensions({
+  source,
+  page,
+  scale,
+}: {
+  source: Source;
+  page: number;
+  scale: number;
+}) {
+  const [pdfPage, setPage] = useState<import("pdfjs-dist").PDFPageProxy>();
+  useEffect(() => {
+    let active = true;
+    source
+      .pdf!.getPage(page)
+      .then((p) => {
+        if (active) setPage(p);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [source, page]);
+  if (!pdfPage) return null;
+  const { width, height, limited } = imageSize(pdfPage, scale);
+  return (
+    <span id={"size-" + page} className="page-size">
+      {width} × {height} px{limited && " (diperkecil)"}
+    </span>
+  );
+}
 
 function Thumbnail({ source, page }: { source: Source; page: number }) {
   const [src, setSrc] = useState(page === 1 ? source.thumb : "");
@@ -33,11 +65,13 @@ export function PagePicker({
   source,
   groups,
   mode,
+  scale,
   change,
 }: {
   source: Source;
   groups: number[][];
   mode: Mode;
+  scale?: number;
   change: (text: string) => void;
 }) {
   const [offset, setOffset] = useState(0);
@@ -71,6 +105,7 @@ export function PagePicker({
             <button
               key={page}
               aria-label={"Halaman " + page}
+              aria-describedby={scale ? "size-" + page : undefined}
               aria-pressed={checked}
               disabled={all}
               onClick={() => change(togglePage(groups, page))}
@@ -82,6 +117,9 @@ export function PagePicker({
                 Halaman {page}
                 {checked && <Check size={17} />}
               </span>
+              {scale && (
+                <Dimensions source={source} page={page} scale={scale} />
+              )}
             </button>
           );
         })}

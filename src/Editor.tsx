@@ -21,12 +21,12 @@ import { compress, type Level } from "./compress";
 import { CompressionOptions, SizeComparison } from "./Compression";
 import ImagePreview from "./ImagePreview";
 import { imagesToPdf } from "./imagesToPdf";
+import { pdfToImages, imageName } from "./pdfToImages";
 import Sign from "./Sign";
 import {
   read,
   release,
-  ranges,
-  processFiles,
+  signPdf,
   type Ink,
   type Output,
   type Source,
@@ -208,13 +208,16 @@ export default function Editor({
     splitting = id === 1,
     compressing = id === 2,
     image = id === 3,
+    exporting = id === 4,
+    choosingPages = splitting || exporting,
     many = image || merging,
     namedPdf = merging || compressing || image,
     sign = id === 5,
     first = items[0],
     total = items.reduce((a, f) => a + f.count, 0),
-    selection = splitting ? parsePages(input, total, opt.mode) : null,
-    groups = selection?.groups ?? (id === 4 ? ranges(input, total) : []);
+    selection = choosingPages ? parsePages(input, total, opt.mode) : null,
+    groups = selection?.groups ?? [],
+    pageCount = groups[0]?.length ?? 0;
   const [target, highlight] = useState(-1);
   useEffect(() => {
     const pool = session.current;
@@ -329,12 +332,18 @@ export default function Editor({
           wait,
         );
       else if (merging) output = await merge(items, name, abort.signal, wait);
-      else
-        output = await processFiles(
-          id,
-          items,
+      else if (exporting)
+        output = await pdfToImages(
+          first.pdf!,
+          groups[0],
           opt,
-          groups,
+          imageName(name),
+          abort.signal,
+          wait,
+        );
+      else
+        output = await signPdf(
+          first,
           ink,
           name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
           abort.signal,
@@ -346,7 +355,7 @@ export default function Editor({
     } catch (reason) {
       if (!abort.signal.aborted)
         fail(
-          (namedPdf || splitting) && reason instanceof Error
+          !sign && reason instanceof Error
             ? reason.message
             : "File gagal diproses. Coba kurangi ukuran atau jumlah halaman.",
         );
@@ -386,7 +395,7 @@ export default function Editor({
   const invalid =
     (namedPdf && !pdfName(name)) ||
     (splitting && (!groups.length || !splitName(name))) ||
-    (id === 4 && !groups.length);
+    (exporting && (!pageCount || !imageName(name)));
   if (out)
     return (
       <Result
@@ -426,7 +435,7 @@ export default function Editor({
           {title}
           <b />
         </h1>
-        {first && splitting && (
+        {first && choosingPages && (
           <button
             className="outline"
             onClick={() => {
@@ -524,8 +533,9 @@ export default function Editor({
             }
           }}
         >
-          {splitting ? (
+          {choosingPages ? (
             <PagePicker
+              scale={exporting ? opt.scale : undefined}
               source={first}
               groups={groups}
               mode={opt.mode}
@@ -705,32 +715,26 @@ export default function Editor({
                     group: "Pisah per rentang",
                     each: "Setiap halaman",
                   })}
-                {((splitting && opt.mode !== "each") || id === 4) && (
+                {selection && opt.mode !== "each" && (
                   <label>
                     Halaman
                     <input
                       value={input}
                       placeholder="1-3,5"
                       aria-invalid={!!selection?.error}
-                      aria-describedby={splitting ? "range-help" : undefined}
+                      aria-describedby="range-help"
                       onChange={(e) => range(e.target.value)}
                     />
-                    {selection ? (
-                      <span
-                        id="range-help"
-                        aria-live="polite"
-                        className={selection.error ? "split-error" : "hint"}
-                      >
-                        {selection.error ||
-                          (opt.mode === "group"
-                            ? "Pisahkan tiap kelompok dengan koma, misalnya 1-2,5."
-                            : "Pilih halaman di pratinjau atau ketik rentang.")}
-                      </span>
-                    ) : invalid ? (
-                      "Periksa rentang halaman."
-                    ) : (
-                      groups.flat().length + " halaman dipilih"
-                    )}
+                    <span
+                      id="range-help"
+                      aria-live="polite"
+                      className={selection.error ? "split-error" : "hint"}
+                    >
+                      {selection.error ||
+                        (opt.mode === "group"
+                          ? "Pisahkan tiap kelompok dengan koma, misalnya 1-2,5."
+                          : "Pilih halaman di pratinjau atau ketik rentang.")}
+                    </span>
                   </label>
                 )}
                 {splitting && !!groups.length && (
@@ -755,7 +759,7 @@ export default function Editor({
                     })}
                   </>
                 )}
-                {id === 4 && (
+                {exporting && (
                   <>
                     {options("format", "Format", { jpg: "JPG", png: "PNG" })}
                     {options("scale", "Resolusi", {
@@ -763,6 +767,26 @@ export default function Editor({
                       2: "144 dpi",
                       3: "216 dpi",
                     })}
+                    {opt.format === "jpg" && (
+                      <label>
+                        Kualitas JPG · {opt.quality}%
+                        <input
+                          type="range"
+                          min="1"
+                          max="100"
+                          value={opt.quality}
+                          onChange={(e) =>
+                            update({ ...opt, quality: e.target.valueAsNumber })
+                          }
+                        />
+                      </label>
+                    )}
+                    {!!pageCount && (
+                      <div className="split-summary" role="status">
+                        {pageCount} {opt.format.toUpperCase()}
+                        {pageCount > 1 ? " dalam ZIP" : ""}
+                      </div>
+                    )}
                   </>
                 )}
                 {compressing && (
@@ -775,7 +799,9 @@ export default function Editor({
                 <label>
                   Nama file hasil
                   <span
-                    className={namedPdf || splitting ? "pdf-name" : undefined}
+                    className={
+                      namedPdf || choosingPages ? "pdf-name" : undefined
+                    }
                   >
                     <input
                       value={name}
@@ -783,8 +809,12 @@ export default function Editor({
                       onBlur={() => {
                         if (namedPdf) rename(pdfName(name));
                         if (splitting) rename(splitName(name));
+                        if (exporting) rename(imageName(name));
                       }}
                     />
+                    {exporting && (
+                      <span>.{pageCount > 1 ? "zip" : opt.format}</span>
+                    )}
                     {namedPdf && <span>.pdf</span>}
                     {splitting && (
                       <span>{groups.length > 1 ? ".zip" : ".pdf"}</span>
@@ -799,7 +829,8 @@ export default function Editor({
               </p>
             )}
             {((namedPdf && !pdfName(name)) ||
-              (splitting && !splitName(name))) && (
+              (splitting && !splitName(name)) ||
+              (exporting && !imageName(name))) && (
               <p className="hint">Isi nama file hasil.</p>
             )}
             <button
@@ -813,7 +844,13 @@ export default function Editor({
               }
               onClick={run}
             >
-              {image ? "Buat PDF" : sign ? "Terapkan tanda tangan" : title}
+              {image
+                ? "Buat PDF"
+                : exporting
+                  ? "Buat gambar"
+                  : sign
+                    ? "Terapkan tanda tangan"
+                    : title}
               {!sign && <ArrowRight />}
             </button>
             {(merging || splitting) && (
