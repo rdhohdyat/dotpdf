@@ -1,0 +1,607 @@
+import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  Folder,
+  Trash2,
+  GripVertical,
+  Plus,
+  Eye,
+  ShieldCheck,
+  RotateCw,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import { Stamp } from "./Art";
+import Sign from "./Sign";
+import {
+  read,
+  release,
+  ranges,
+  processFiles,
+  type Ink,
+  type Output,
+  type Source,
+  type Settings,
+} from "./pdf";
+const privacy = (
+  <small>
+    <ShieldCheck /> File tetap di perangkatmu.
+  </small>
+);
+function Result({
+  out,
+  original,
+  edit,
+  reset,
+  signed,
+  downloaded,
+}: {
+  out: Output;
+  original: Source;
+  signed: boolean;
+  downloaded: () => void;
+  edit: () => void;
+  reset: () => void;
+}) {
+  const [url, set] = useState("");
+  const [preview, show] = useState("");
+  useEffect(() => {
+    let active = true;
+    if (out.blob.type === "application/pdf")
+      read(new File([out.blob], out.name), false)
+        .then((s) => {
+          if (active) show(s.thumb);
+          release(s);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [out]);
+  useEffect(() => {
+    const value = URL.createObjectURL(out.blob);
+    queueMicrotask(() => set(value));
+    return () => URL.revokeObjectURL(value);
+  }, [out]);
+  const zip = out.name.endsWith(".zip");
+  return (
+    <section className="result">
+      <Stamp done />
+      <h1>
+        {out.name.split(".").pop()?.toUpperCase()} siap diunduh
+        <b />
+      </h1>
+      <p>
+        {out.blob === original.file
+          ? "Ukuran tidak berkurang. File asli dipertahankan."
+          : signed
+            ? "Tanda tangan sudah ditambahkan."
+            : "File selesai diproses."}
+      </p>
+      <div className="row summary">
+        {zip ? (
+          <Folder />
+        ) : (
+          <img
+            src={
+              out.blob.type.startsWith("image/")
+                ? url
+                : preview || original.thumb
+            }
+            alt=""
+          />
+        )}
+        <div>
+          <strong>{out.name}</strong>
+          <p>
+            {out.count} {zip ? "file" : "halaman"} ·{" "}
+            {(out.blob.size / 1024).toLocaleString("id-ID", {
+              maximumFractionDigits: 1,
+            })}{" "}
+            KB
+          </p>
+        </div>
+        {!zip && (
+          <a href={url} target="_blank" rel="noreferrer" aria-label="Pratinjau">
+            <Eye />
+          </a>
+        )}
+      </div>
+      <a
+        className="primary"
+        onClick={downloaded}
+        download={out.name}
+        href={url}
+      >
+        <Download />
+        Unduh {out.name.split(".").pop()?.toUpperCase()}
+      </a>
+      <div className="row">
+        <button onClick={edit}>
+          <ArrowLeft />
+          Edit lagi
+        </button>
+        <button onClick={reset}>
+          <Plus />
+          Proses file lain
+        </button>
+      </div>
+      {privacy}
+    </section>
+  );
+}
+export default function Editor({
+  id,
+  title,
+  desc,
+  back,
+  onDirty,
+}: {
+  id: number;
+  title: string;
+  desc: string;
+  back: ReactNode;
+  onDirty: (v: boolean) => void;
+}) {
+  const [items, set] = useState<Source[]>([]),
+    [error, fail] = useState(""),
+    [over, hover] = useState(false),
+    [busy, wait] = useState(""),
+    [out, result] = useState<Output>(),
+    [name, rename] = useState(""),
+    [input, range] = useState(""),
+    [ink, change] = useState<Ink[]>([]);
+  const [opt, update] = useState<Settings>({
+    mode: "select",
+    paper: "A4",
+    margin: 16,
+    orientation: "auto",
+    format: "jpg",
+    scale: 2,
+    quality: 75,
+  });
+  const picker = useRef<HTMLInputElement>(null),
+    session = useRef(new Set<Source>()),
+    drag = useRef(-1),
+    controller = useRef<AbortController | null>(null);
+  const image = id === 3,
+    many = image || id === 0,
+    sign = id === 5,
+    first = items[0],
+    total = items.reduce((a, f) => a + f.count, 0),
+    groups = ranges(input, total);
+  useEffect(() => {
+    const pool = session.current;
+    return () => {
+      controller.current?.abort();
+      pool.forEach(release);
+      pool.clear();
+    };
+  }, []);
+  function replace(list: Source[]) {
+    set(list);
+    onDirty(!!list.length);
+    if (!list.length) {
+      change([]);
+      result(undefined);
+    }
+  }
+  async function load(files: FileList | null) {
+    if (!files?.length || busy) return;
+    if (!many && files.length > 1) {
+      fail("Pilih satu PDF saja.");
+      return;
+    }
+    const abort = new AbortController();
+    controller.current = abort;
+    wait("Membaca file…");
+    fail("");
+    const list = [...items];
+    for (const file of Array.from(files)) {
+      try {
+        const item = await read(file, image);
+        if (abort.signal.aborted) {
+          release(item);
+          return;
+        }
+        session.current.add(item);
+        list.push(item);
+        if (list.length === 1) {
+          range(item.count === 1 ? "1" : "1-" + item.count);
+          rename(
+            file.name.replace(/\.[^.]*$/, "") +
+              ["-gabung", "-pisah", "-kompres", "", "", "-ttd"][id],
+          );
+        }
+      } catch {
+        fail(
+          file.name + " tidak bisa dibaca. Periksa format dan proteksi file.",
+        );
+      }
+    }
+    replace(list);
+    wait("");
+  }
+  function move(from: number, to: number) {
+    if (from < 0 || to < 0 || to >= items.length) return;
+    const next = items.slice();
+    next.splice(to, 0, ...next.splice(from, 1));
+    set(next);
+  }
+  async function run() {
+    const abort = new AbortController();
+    controller.current = abort;
+    fail("");
+    wait("Memproses file…");
+    try {
+      const output = await processFiles(
+        id,
+        items,
+        opt,
+        groups,
+        ink,
+        name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
+        abort.signal,
+      );
+      if (!abort.signal.aborted) {
+        result(output);
+        window.scrollTo(0, 0);
+      }
+    } catch {
+      if (!abort.signal.aborted)
+        fail("File gagal diproses. Coba kurangi ukuran atau jumlah halaman.");
+    } finally {
+      if (controller.current === abort) wait("");
+    }
+  }
+  function options(
+    key: keyof Settings,
+    label: string,
+    choices: Record<string, string>,
+  ) {
+    return (
+      <label>
+        {label}
+        <select
+          value={opt[key]}
+          onChange={(e) =>
+            update({
+              ...opt,
+              [key]:
+                typeof opt[key] === "number"
+                  ? Number(e.target.value)
+                  : e.target.value,
+            })
+          }
+        >
+          {Object.entries(choices).map(([v, l]) => (
+            <option value={v} key={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  const invalid =
+    ((id === 1 && opt.mode !== "each") || id === 4) && !groups.length;
+  if (out)
+    return (
+      <Result
+        signed={sign}
+        downloaded={() => onDirty(false)}
+        out={out}
+        original={first}
+        edit={() => {
+          onDirty(true);
+          result(undefined);
+        }}
+        reset={() => {
+          session.current.forEach(release);
+          session.current.clear();
+          replace([]);
+        }}
+      />
+    );
+  return (
+    <section className="editor">
+      <input
+        type="file"
+        hidden
+        multiple={many}
+        ref={picker}
+        accept={image ? "image/png,image/jpeg,image/webp" : "application/pdf"}
+        onChange={(e) => {
+          void load(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {back}
+      <div className="heading">
+        <h1>
+          {title}
+          <b />
+        </h1>
+        {first && many && (
+          <button className="outline" onClick={() => picker.current?.click()}>
+            <Plus />
+            Tambah file
+          </button>
+        )}
+        <p>
+          {!first
+            ? desc
+            : many
+              ? "Seret file untuk mengubah urutan."
+              : first.file.name}
+        </p>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {!first ? (
+        <>
+          <section
+            className={"drop " + (over ? "over" : "")}
+            onDragOver={(e) => {
+              e.preventDefault();
+              hover(true);
+            }}
+            onDragLeave={() => hover(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              hover(false);
+              void load(e.dataTransfer.files);
+            }}
+          >
+            <Stamp />
+            <h2 className="desk">
+              Tarik dan lepas {image ? "gambar" : "file PDF"} di sini
+            </h2>
+            <h2 className="mob">
+              Pilih {image ? "gambar" : "PDF"} dari perangkatmu
+            </h2>
+            <p className="desk">atau</p>
+            <button className="primary" onClick={() => picker.current?.click()}>
+              <Folder />
+              {image ? "Pilih gambar" : "Pilih file PDF"}
+            </button>
+            <p>
+              {image
+                ? "JPG, PNG, atau WebP"
+                : many
+                  ? "Pilih minimal 2 file PDF."
+                  : "Pilih satu file PDF."}
+            </p>
+          </section>
+          <small>
+            <ShieldCheck /> File diproses di perangkatmu tanpa diunggah ke
+            server.
+          </small>
+        </>
+      ) : (
+        <div className={"workspace " + (sign ? "signing" : "")}>
+          {sign ? (
+            <Sign source={first} ink={ink} change={change} />
+          ) : (
+            <div className={many ? "list" : "single"}>
+              {items.map((s, i) => (
+                <article
+                  key={s.thumb + i}
+                  draggable={many}
+                  onDragStart={() => (drag.current = i)}
+                  onDragEnd={() => (drag.current = -1)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => move(drag.current, i)}
+                >
+                  {many && (
+                    <div
+                      className="grip"
+                      onPointerDown={(e) => {
+                        if (e.pointerType === "mouse") return;
+                        const el = e.currentTarget;
+                        el.setPointerCapture(e.pointerId);
+                        el.onpointerup = (ev) => {
+                          const target = document
+                            .elementFromPoint(ev.clientX, ev.clientY)
+                            ?.closest("article");
+                          if (target)
+                            move(
+                              i,
+                              Array.from(
+                                target.parentElement!.children,
+                              ).indexOf(target),
+                            );
+                        };
+                      }}
+                    >
+                      <GripVertical />
+                      {String(i + 1).padStart(2, "0")}
+                    </div>
+                  )}
+                  <div className="thumb">
+                    <img
+                      style={{ transform: "rotate(" + s.rotation + "deg)" }}
+                      src={s.thumb}
+                      alt="Pratinjau"
+                    />
+                  </div>
+                  <div className="details">
+                    <strong>{s.file.name}</strong>
+                    <p>
+                      {image
+                        ? Math.round(s.file.size / 1024) + " KB"
+                        : s.count + " halaman"}
+                    </p>
+                  </div>
+                  <div className="actions">
+                    {many && (
+                      <>
+                        <button
+                          aria-label="Majukan"
+                          disabled={!i}
+                          onClick={() => move(i, i - 1)}
+                        >
+                          <ChevronLeft />
+                        </button>
+                        <button
+                          aria-label="Mundurkan"
+                          disabled={i === items.length - 1}
+                          onClick={() => move(i, i + 1)}
+                        >
+                          <ChevronRight />
+                        </button>
+                      </>
+                    )}
+                    {image && (
+                      <button
+                        aria-label="Putar"
+                        onClick={() =>
+                          set(
+                            items.map((a) =>
+                              a === s
+                                ? { ...s, rotation: (s.rotation + 90) % 360 }
+                                : a,
+                            ),
+                          )
+                        }
+                      >
+                        <RotateCw />
+                      </button>
+                    )}
+                    <button
+                      aria-label="Hapus"
+                      onClick={() => {
+                        release(s);
+                        for (const a of session.current)
+                          if (a.thumb === s.thumb) session.current.delete(a);
+                        replace(items.filter((a) => a !== s));
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <aside>
+            {!sign && (
+              <>
+                <h2>{many ? "Ringkasan" : "Pengaturan"}</h2>
+                {many && (
+                  <div className="stats">
+                    <p>
+                      Jumlah file <span>{items.length}</span>
+                    </p>
+                    <p>
+                      Total halaman <span>{total}</span>
+                    </p>
+                  </div>
+                )}
+                {id === 1 &&
+                  options("mode", "Mode", {
+                    select: "Ambil halaman",
+                    group: "Pisah per rentang",
+                    each: "Setiap halaman",
+                  })}
+                {((id === 1 && opt.mode !== "each") || id === 4) && (
+                  <label>
+                    Halaman
+                    <input
+                      value={input}
+                      placeholder="1-3,5"
+                      onChange={(e) => range(e.target.value)}
+                    />
+                    {invalid
+                      ? "Periksa rentang halaman."
+                      : groups.flat().length + " halaman dipilih"}
+                  </label>
+                )}
+                {image && (
+                  <>
+                    {options("paper", "Ukuran kertas", {
+                      A4: "A4",
+                      original: "Sesuai gambar",
+                    })}
+                    {opt.paper === "A4" &&
+                      options("orientation", "Orientasi", {
+                        auto: "Otomatis",
+                        P: "Potret",
+                        L: "Lanskap",
+                      })}
+                    {options("margin", "Margin", {
+                      0: "Tanpa margin",
+                      16: "Kecil",
+                      36: "Besar",
+                    })}
+                  </>
+                )}
+                {id === 4 && (
+                  <>
+                    {options("format", "Format", { jpg: "JPG", png: "PNG" })}
+                    {options("scale", "Resolusi", {
+                      1: "72 dpi",
+                      2: "144 dpi",
+                      3: "216 dpi",
+                    })}
+                  </>
+                )}
+                {id === 2 && (
+                  <>
+                    {options("quality", "Kompresi", {
+                      90: "Ringan",
+                      75: "Seimbang",
+                      45: "Maksimal",
+                    })}
+                    <p>
+                      Untuk hasil pindai. Setiap halaman akan menjadi gambar.
+                      Teks tidak bisa dicari, tautan dan formulir hilang.
+                    </p>
+                  </>
+                )}
+                <label>
+                  Nama file hasil
+                  <input
+                    value={name}
+                    onChange={(e) => rename(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            <button
+              className="primary"
+              disabled={
+                invalid ||
+                !name.trim() ||
+                (id === 0 && items.length < 2) ||
+                (sign && !ink.length)
+              }
+              onClick={run}
+            >
+              {sign ? "Terapkan tanda tangan" : title}
+              {!sign && <ArrowRight />}
+            </button>
+            {privacy}
+          </aside>
+        </div>
+      )}
+      {busy && (
+        <div className="loading" role="status">
+          {busy}
+          {first && (
+            <button
+              className="outline"
+              onClick={() => {
+                controller.current?.abort();
+                wait("");
+              }}
+            >
+              Batal
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
