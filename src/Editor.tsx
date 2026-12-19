@@ -17,6 +17,8 @@ import { Stamp } from "./Art";
 import { merge, pdfName } from "./merge";
 import { parsePages, split, splitName } from "./split";
 import { PagePicker, GroupPreview } from "./PagePicker";
+import { compress, type Level } from "./compress";
+import { CompressionOptions, SizeComparison } from "./Compression";
 import Sign from "./Sign";
 import {
   read,
@@ -60,11 +62,13 @@ function Result({
   edit,
   reset,
   signed,
+  compressed,
   downloaded,
 }: {
   out: Output;
   original: Source;
   signed: boolean;
+  compressed: boolean;
   downloaded: () => void;
   edit: () => void;
   reset: () => void;
@@ -100,9 +104,11 @@ function Result({
       <p>
         {out.blob === original.file
           ? "Ukuran tidak berkurang. File asli dipertahankan."
-          : signed
-            ? "Tanda tangan sudah ditambahkan."
-            : "File selesai diproses."}
+          : compressed
+            ? "Ukuran PDF berhasil diperkecil."
+            : signed
+              ? "Tanda tangan sudah ditambahkan."
+              : "File selesai diproses."}
       </p>
       <div className="row summary">
         {zip ? (
@@ -133,6 +139,9 @@ function Result({
           </a>
         )}
       </div>
+      {compressed && (
+        <SizeComparison before={original.file.size} after={out.blob.size} />
+      )}
       <a
         className="primary"
         onClick={downloaded}
@@ -140,7 +149,9 @@ function Result({
         href={url}
       >
         <Download />
-        Unduh {out.name.split(".").pop()?.toUpperCase()}
+        {out.blob === original.file
+          ? "Unduh file asli"
+          : "Unduh " + out.name.split(".").pop()?.toUpperCase()}
       </a>
       <div className="row">
         <button onClick={edit}>
@@ -177,6 +188,7 @@ export default function Editor({
     [name, rename] = useState(""),
     [input, range] = useState(""),
     [ink, change] = useState<Ink[]>([]);
+  const [level, choose] = useState<Level>("balanced");
   const [opt, update] = useState<Settings>({
     mode: "select",
     paper: "A4",
@@ -192,13 +204,14 @@ export default function Editor({
     controller = useRef<AbortController | null>(null);
   const merging = id === 0,
     splitting = id === 1,
+    compressing = id === 2,
     image = id === 3,
     many = image || id === 0,
     sign = id === 5,
     first = items[0],
     total = items.reduce((a, f) => a + f.count, 0),
     selection = splitting ? parsePages(input, total, opt.mode) : null,
-    groups = selection?.groups ?? (merging ? [] : ranges(input, total));
+    groups = selection?.groups ?? (id === 4 ? ranges(input, total) : []);
   const [target, highlight] = useState(-1);
   useEffect(() => {
     const pool = session.current;
@@ -213,6 +226,7 @@ export default function Editor({
     onDirty(!!list.length);
     if (!list.length) {
       change([]);
+      choose("balanced");
       result(undefined);
     }
   }
@@ -248,7 +262,7 @@ export default function Editor({
           continue;
         }
         const item = await read(file, image);
-        if (merging) {
+        if (merging || compressing) {
           // Only the thumbnail and page count are needed until export.
           release(item);
           delete item.pdf;
@@ -297,23 +311,25 @@ export default function Editor({
     fail("");
     wait("Memproses file…");
     try {
-      const output = splitting
-        ? await split(
-            { file: first.file, total, groups, name: splitName(name) },
-            abort.signal,
-            wait,
-          )
-        : merging
-          ? await merge(items, name, abort.signal, wait)
-          : await processFiles(
-              id,
-              items,
-              opt,
-              groups,
-              ink,
-              name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
+      const output = compressing
+        ? await compress(first, name, level, abort.signal, wait)
+        : splitting
+          ? await split(
+              { file: first.file, total, groups, name: splitName(name) },
               abort.signal,
-            );
+              wait,
+            )
+          : merging
+            ? await merge(items, name, abort.signal, wait)
+            : await processFiles(
+                id,
+                items,
+                opt,
+                groups,
+                ink,
+                name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
+                abort.signal,
+              );
       if (!abort.signal.aborted) {
         result(output);
         window.scrollTo(0, 0);
@@ -321,7 +337,7 @@ export default function Editor({
     } catch (reason) {
       if (!abort.signal.aborted)
         fail(
-          (merging || splitting) && reason instanceof Error
+          (merging || splitting || compressing) && reason instanceof Error
             ? reason.message
             : "File gagal diproses. Coba kurangi ukuran atau jumlah halaman.",
         );
@@ -359,12 +375,14 @@ export default function Editor({
     );
   }
   const invalid =
+    (compressing && !pdfName(name)) ||
     (splitting && (!groups.length || !splitName(name))) ||
     (id === 4 && !groups.length);
   if (out)
     return (
       <Result
         signed={sign}
+        compressed={compressing}
         downloaded={() => onDirty(false)}
         out={out}
         original={first}
@@ -711,33 +729,31 @@ export default function Editor({
                     })}
                   </>
                 )}
-                {id === 2 && (
-                  <>
-                    {options("quality", "Kompresi", {
-                      90: "Ringan",
-                      75: "Seimbang",
-                      45: "Maksimal",
-                    })}
-                    <p>
-                      Untuk hasil pindai. Setiap halaman akan menjadi gambar.
-                      Teks tidak bisa dicari, tautan dan formulir hilang.
-                    </p>
-                  </>
+                {compressing && (
+                  <CompressionOptions
+                    bytes={first.file.size}
+                    level={level}
+                    choose={choose}
+                  />
                 )}
                 <label>
                   Nama file hasil
                   <span
-                    className={merging || splitting ? "pdf-name" : undefined}
+                    className={
+                      merging || splitting || compressing
+                        ? "pdf-name"
+                        : undefined
+                    }
                   >
                     <input
                       value={name}
                       onChange={(e) => rename(e.target.value)}
                       onBlur={() => {
-                        if (merging) rename(pdfName(name));
+                        if (merging || compressing) rename(pdfName(name));
                         if (splitting) rename(splitName(name));
                       }}
                     />
-                    {merging && <span>.pdf</span>}
+                    {(merging || compressing) && <span>.pdf</span>}
                     {splitting && (
                       <span>{groups.length > 1 ? ".zip" : ".pdf"}</span>
                     )}
@@ -750,7 +766,7 @@ export default function Editor({
                 Tambahkan satu PDF lagi untuk menggabungkan file.
               </p>
             )}
-            {((merging && !pdfName(name)) ||
+            {(((merging || compressing) && !pdfName(name)) ||
               (splitting && !splitName(name))) && (
               <p className="hint">Isi nama file hasil.</p>
             )}

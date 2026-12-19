@@ -40,7 +40,7 @@ const tools = [
     "Kompres PDF",
     "Perkecil ukuran file PDF.",
     "Perkecil ukuran file.",
-    "Perkecil ukuran PDF hasil pindai.",
+    "Perkecil ukuran PDF sambil mempertahankan teks.",
   ],
   [
     "gambar-ke-pdf",

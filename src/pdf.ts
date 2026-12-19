@@ -26,7 +26,7 @@ export type Settings = {
   paper: string;
   orientation: string;
   margin: number;
-  mode: import('./split').Mode;
+  mode: import("./split").Mode;
   scale: number;
 };
 export async function render(pdf: PDFDocumentProxy, n: number, width: number) {
@@ -168,33 +168,21 @@ export async function processFiles(
       signal.throwIfAborted();
       const p = await first.pdf!.getPage(n),
         v = p.getViewport({ scale: 1 });
-      const jpg = id === 2 || settings.format === "jpg";
-      const canvas = await render(
-        first.pdf!,
-        n,
-        id === 2 ? 600 + settings.quality * 10 : v.width * settings.scale,
-      );
+      const jpg = settings.format === "jpg";
+      const canvas = await render(first.pdf!, n, v.width * settings.scale);
       const url = canvas.toDataURL(
         jpg ? "image/jpeg" : "image/png",
         settings.quality / 100,
       );
-      if (id === 2) {
-        const img = await doc.embedJpg(url);
-        doc
-          .addPage([v.width, v.height])
-          .drawImage(img, { width: v.width, height: v.height });
-      } else
-        files.push({
-          name: name + "-" + String(n).padStart(3, "0") + "." + settings.format,
-          blob: await (await fetch(url)).blob(),
-          count: 1,
-        });
+      files.push({
+        name: name + "-" + String(n).padStart(3, "0") + "." + settings.format,
+        blob: await (await fetch(url)).blob(),
+        count: 1,
+      });
     }
   }
   if (doc.getPageCount()) await save(doc, name);
   signal.throwIfAborted();
-  if (id === 2 && files[0].blob.size >= first.file.size)
-    return { name: first.file.name, blob: first.file, count: first.count };
   if (files.length === 1) return files[0];
   const { default: Zip } = await import("jszip");
   const zip = new Zip();
