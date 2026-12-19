@@ -1,0 +1,75 @@
+.compression > p:first-child,
+.size-comparison div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.compression > p:first-child {
+  margin: 12px 0 20px;
+}
+.compression strong {
+  font-size: 15px;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+.compression fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.compression legend {
+  font-size: 14px;
+  padding: 0;
+}
+.compression label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 8px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.compression label:has(:checked) {
+  border-color: var(--red);
+  background: var(--soft);
+}
+.compression input[type="radio"] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  flex: none;
+  margin: 2px 0;
+  accent-color: var(--red);
+  padding: 0;
+}
+.compression label strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.compression .hint {
+  margin-top: 14px;
+}
+.size-comparison {
+  margin: 0 0 22px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.size-comparison div {
+  padding: 6px 0;
+}
+.size-comparison dd {
+  margin: 0;
+  font-weight: 600;
+}
+.size-comparison div:nth-child(3) {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 12px;
+}
