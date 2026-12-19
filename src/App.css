@@ -446,3 +446,55 @@ canvas {
     transition: none !important;
   }
 }
+
+.processing p {
+  margin: 0 0 18px;
+}
+.drop-target {
+  border-color: var(--red);
+  background: var(--soft);
+}
+.pdf-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.pdf-name input:not([hidden]) {
+  padding-right: 52px;
+}
+.pdf-name span {
+  position: absolute;
+  right: 14px;
+  color: var(--muted);
+}
+.hint {
+  font-size: 14px;
+  margin-top: 8px;
+}
+.merging .thumb img {
+  aspect-ratio: auto;
+  max-height: 270px;
+}
+.merging .thumb {
+  display: grid;
+  align-items: center;
+  aspect-ratio: 0.75;
+}
+@media (max-width: 670px) {
+  .merging .actions button {
+    min-width: 44px;
+    height: 44px;
+  }
+  .merging .details {
+    padding-bottom: 44px;
+    min-width: 0;
+  }
+  .merging .grip {
+    width: 44px;
+    margin-left: -8px;
+    justify-content: center;
+  }
+  .merging .list article[draggable] {
+    grid-template-columns: 32px 58px minmax(0, 1fr);
+  }
+}

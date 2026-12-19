@@ -52,11 +52,12 @@ export async function read(file: File, image: boolean): Promise<Source> {
     bitmap.close();
     return { file, count: 1, rotation: 0, thumb: URL.createObjectURL(file) };
   }
-  const pdf = await getDocument({
+  const task = getDocument({
     data: await file.arrayBuffer(),
     isEvalSupported: false,
-  }).promise;
+  });
   try {
+    const pdf = await task.promise;
     return {
       file,
       pdf,
@@ -65,7 +66,7 @@ export async function read(file: File, image: boolean): Promise<Source> {
       thumb: (await render(pdf, 1, 480)).toDataURL(),
     };
   } catch (e) {
-    await pdf.destroy();
+    await task.destroy();
     throw e;
   }
 }
@@ -107,24 +108,21 @@ export async function processFiles(
       }),
       count: pdf.getPageCount(),
     });
-  if (id === 0 || id === 1) {
+  if (id === 1) {
     for (const s of items) {
       signal.throwIfAborted();
       const src = await PDFDocument.load(await s.file.arrayBuffer());
       const sets =
-        id === 0
-          ? [src.getPageIndices()]
-          : settings.mode === "each"
-            ? src.getPageIndices().map((n) => [n])
-            : (settings.mode === "group" ? groups : [groups.flat()]).map((g) =>
-                g.map((n) => n - 1),
-              );
+        settings.mode === "each"
+          ? src.getPageIndices().map((n) => [n])
+          : (settings.mode === "group" ? groups : [groups.flat()]).map((g) =>
+              g.map((n) => n - 1),
+            );
       for (const [i, set] of sets.entries()) {
         signal.throwIfAborted();
-        const out = id === 0 ? doc : await PDFDocument.create();
+        const out = await PDFDocument.create();
         for (const p of await out.copyPages(src, set)) out.addPage(p);
-        if (id === 1)
-          await save(out, name + (sets.length > 1 ? "-" + (i + 1) : ""));
+        await save(out, name + (sets.length > 1 ? "-" + (i + 1) : ""));
       }
     }
   } else if (id === 3) {
@@ -153,13 +151,11 @@ export async function processFiles(
             : [595, 842]
           : [pic.width + 2 * m, pic.height + 2 * m];
       const size = pic.scaleToFit(w - 2 * m, h - 2 * m);
-      doc
-        .addPage([w, h])
-        .drawImage(pic, {
-          ...size,
-          x: (w - size.width) / 2,
-          y: (h - size.height) / 2,
-        });
+      doc.addPage([w, h]).drawImage(pic, {
+        ...size,
+        x: (w - size.width) / 2,
+        y: (h - size.height) / 2,
+      });
     }
   } else if (id === 5) {
     const src = await PDFDocument.load(await first.file.arrayBuffer());
