@@ -1,75 +1,60 @@
-# React + TypeScript + Vite
+# DotPDF
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa perlu mendaftar. Pilih alat, masukkan file, atur hasilnya, lalu unduh ke perangkat. Tampilan menyesuaikan layar desktop dan HP serta mendukung tema terang dan gelap.
 
-Currently, two official plugins are available:
+[Desain desktop](mockups/desktop/01-beranda.png) · [Desain HP](mockups/mobile/01-beranda.png) · [Dokumen kebutuhan produk](PRD.md)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Fitur
 
-## React Compiler
+| Alat | Yang bisa dilakukan |
+| --- | --- |
+| Gabung PDF | Urutkan dua PDF atau lebih, lalu simpan sebagai satu dokumen. |
+| Pisah PDF | Ambil halaman pilihan, pisahkan per rentang, atau buat satu PDF per halaman. |
+| Kompres PDF | Perkecil PDF hasil pindai dengan pilihan Ringan, Seimbang, atau Maksimal. |
+| Gambar ke PDF | Susun dan putar gambar JPG, PNG, atau WebP. Atur ukuran kertas, orientasi, dan margin. |
+| PDF ke Gambar | Simpan halaman pilihan sebagai JPG atau PNG dengan resolusi yang bisa diatur. |
+| Tanda Tangan | Gambar tanda tangan, pilih warna tinta, lalu atur posisi dan ukurannya pada halaman PDF. |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+**Contoh pemilihan halaman** — Masukkan `1-3,5` di **Pisah PDF**. Mode **Ambil halaman** menghasilkan satu PDF berisi empat halaman. Mode **Pisah per rentang** menghasilkan dua PDF, masing-masing berisi halaman 1–3 dan halaman 5. Jika ada lebih dari satu file hasil, DotPDF mengemasnya dalam ZIP.
 
-## Expanding the ESLint configuration
+## Privasi dan batasan
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- DotPDF memproses dokumen dan tanda tangan di perangkat. Unduh hasil sebelum memuat ulang atau menutup tab karena sesi kerja tidak disimpan. Preferensi tema tersimpan di browser.
+- **Kompresi mengubah halaman menjadi gambar.** Teks tidak lagi bisa dicari atau disalin, dan tautan serta formulir kehilangan fungsinya. Jika ukuran tidak berkurang, DotPDF menawarkan file asli.
+- Tanda tangan yang ditambahkan bersifat visual dan tidak menyertakan sertifikat digital.
+- PDF yang memerlukan kata sandi belum didukung. Ukuran dokumen yang dapat diproses bergantung pada memori perangkat.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Menjalankan proyek secara lokal
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+Versi yang disarankan adalah Node.js 22.x mulai 22.18 dengan npm. Jalankan perintah berikut dari direktori tempat proyek akan disimpan.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+git clone https://github.com/rdhohdyat/dotpdf.git
+cd dotpdf
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://localhost:5173). Aplikasi dapat dijalankan tanpa konfigurasi API atau database.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` | Jalankan server pengembangan dengan pembaruan otomatis. |
+| `npm run lint` | Periksa kode dengan ESLint. |
+| `npm run build` | Periksa tipe TypeScript dan buat berkas produksi di `dist/`. |
+| `npm run preview` | Tinjau hasil build secara lokal. |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Untuk publikasi statis, unggah isi `dist/` dan arahkan permintaan rute aplikasi ke `index.html` jika tidak ada berkas yang cocok. Dengan begitu, tautan seperti `/gabung-pdf` tetap bisa dibuka langsung atau dimuat ulang.
 
-```
+## Struktur kode
+
+Antarmuka menggunakan React, TypeScript, dan Vite. Ikon memadukan Lucide React dan SVG khusus dengan tipografi Geist.
+
+| Berkas | Tanggung jawab |
+| --- | --- |
+| [App.tsx](src/App.tsx) | Beranda, navigasi, tema, dan dialog informasi. |
+| [Editor.tsx](src/Editor.tsx) | Pemilihan file, pengaturan alat, pratinjau, dan unduhan. |
+| [Sign.tsx](src/Sign.tsx) | Menggambar dan menempatkan tanda tangan dengan Signature Pad. |
+| [pdf.ts](src/pdf.ts) | Membaca halaman dengan PDF.js, menyusun PDF dengan pdf-lib, mengolah gambar dengan Canvas, dan membuat arsip dengan JSZip. |
+| [Art.tsx](src/Art.tsx) | Ilustrasi dan ikon khusus DotPDF. |
+| [index.css](src/index.css) dan [App.css](src/App.css) | Tema, tata letak responsif, dan animasi interaksi. |
