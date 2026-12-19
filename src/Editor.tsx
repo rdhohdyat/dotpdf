@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Stamp } from "./Art";
+import { merge, pdfName } from "./merge";
 import Sign from "./Sign";
 import {
   read,
@@ -25,6 +26,27 @@ import {
   type Source,
   type Settings,
 } from "./pdf";
+function Processing({ text, cancel }: { text: string; cancel: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="processing"
+      aria-label="Proses file"
+      onCancel={cancel}
+    >
+      <p role="status">{text}</p>
+      <button className="outline" onClick={cancel}>
+        Batal
+      </button>
+    </dialog>
+  );
+}
 const privacy = (
   <small>
     <ShieldCheck /> File tetap di perangkatmu.
@@ -166,12 +188,14 @@ export default function Editor({
     session = useRef(new Set<Source>()),
     drag = useRef(-1),
     controller = useRef<AbortController | null>(null);
-  const image = id === 3,
+  const merging = id === 0,
+    image = id === 3,
     many = image || id === 0,
     sign = id === 5,
     first = items[0],
     total = items.reduce((a, f) => a + f.count, 0),
-    groups = ranges(input, total);
+    groups = merging ? [] : ranges(input, total);
+  const [target, highlight] = useState(-1);
   useEffect(() => {
     const pool = session.current;
     return () => {
@@ -198,33 +222,66 @@ export default function Editor({
     controller.current = abort;
     wait("Membaca file…");
     fail("");
-    const list = [...items];
-    for (const file of Array.from(files)) {
+    const added: Source[] = [];
+    const rejected: string[] = [];
+    abort.signal.addEventListener(
+      "abort",
+      () => {
+        for (const s of added) {
+          session.current.delete(s);
+          release(s);
+        }
+      },
+      { once: true },
+    );
+    const batch = Array.from(files);
+    for (const [i, file] of batch.entries()) {
+      if (abort.signal.aborted) return;
+      wait("Membaca file " + (i + 1) + " dari " + batch.length + "…");
       try {
+        if (!file.size) {
+          rejected.push(file.name + " kosong.");
+          continue;
+        }
         const item = await read(file, image);
+        if (merging) {
+          // Only the thumbnail and page count are needed until export.
+          release(item);
+          delete item.pdf;
+        }
         if (abort.signal.aborted) {
           release(item);
           return;
         }
         session.current.add(item);
-        list.push(item);
-        if (list.length === 1) {
-          range(item.count === 1 ? "1" : "1-" + item.count);
-          rename(
-            file.name.replace(/\.[^.]*$/, "") +
-              ["-gabung", "-pisah", "-kompres", "", "", "-ttd"][id],
-          );
-        }
-      } catch {
-        fail(
-          file.name + " tidak bisa dibaca. Periksa format dan proteksi file.",
+        added.push(item);
+      } catch (reason) {
+        rejected.push(
+          file.name +
+            (reason instanceof Error && reason.name === "PasswordException"
+              ? " membutuhkan kata sandi."
+              : " tidak bisa dibaca. Periksa format dan kondisi file."),
         );
       }
     }
-    replace(list);
+    if (abort.signal.aborted) return;
+    if (!first && added.length) {
+      const item = added[0];
+      range(item.count === 1 ? "1" : "1-" + item.count);
+      rename(
+        item.file.name.replace(/\.[^.]*$/, "") +
+          ["-gabung", "-pisah", "-kompres", "", "", "-ttd"][id],
+      );
+    }
+    if (rejected.length)
+      fail(rejected.join(" ") + " Pilih ulang file yang bermasalah.");
+    controller.current = null;
+    replace([...items, ...added]);
     wait("");
   }
   function move(from: number, to: number) {
+    highlight(-1);
+    drag.current = -1;
     if (from < 0 || to < 0 || to >= items.length) return;
     const next = items.slice();
     next.splice(to, 0, ...next.splice(from, 1));
@@ -236,22 +293,28 @@ export default function Editor({
     fail("");
     wait("Memproses file…");
     try {
-      const output = await processFiles(
-        id,
-        items,
-        opt,
-        groups,
-        ink,
-        name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
-        abort.signal,
-      );
+      const output = merging
+        ? await merge(items, name, abort.signal, wait)
+        : await processFiles(
+            id,
+            items,
+            opt,
+            groups,
+            ink,
+            name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
+            abort.signal,
+          );
       if (!abort.signal.aborted) {
         result(output);
         window.scrollTo(0, 0);
       }
-    } catch {
+    } catch (reason) {
       if (!abort.signal.aborted)
-        fail("File gagal diproses. Coba kurangi ukuran atau jumlah halaman.");
+        fail(
+          merging && reason instanceof Error
+            ? reason.message
+            : "File gagal diproses. Coba kurangi ukuran atau jumlah halaman.",
+        );
     } finally {
       if (controller.current === abort) wait("");
     }
@@ -301,6 +364,7 @@ export default function Editor({
         reset={() => {
           session.current.forEach(release);
           session.current.clear();
+          fail("");
           replace([]);
         }}
       />
@@ -380,19 +444,50 @@ export default function Editor({
           </small>
         </>
       ) : (
-        <div className={"workspace " + (sign ? "signing" : "")}>
+        <div
+          className={
+            "workspace " + (sign ? "signing" : merging ? "merging" : "")
+          }
+          onDragOver={(e) => {
+            if (many && e.dataTransfer.types.includes("Files"))
+              e.preventDefault();
+          }}
+          onDrop={(e) => {
+            if (many && e.dataTransfer.files.length) {
+              e.preventDefault();
+              void load(e.dataTransfer.files);
+            }
+          }}
+        >
           {sign ? (
             <Sign source={first} ink={ink} change={change} />
           ) : (
             <div className={many ? "list" : "single"}>
               {items.map((s, i) => (
                 <article
-                  key={s.thumb + i}
+                  key={i}
+                  aria-label={s.file.name}
+                  className={i === target ? "drop-target" : ""}
                   draggable={many}
-                  onDragStart={() => (drag.current = i)}
-                  onDragEnd={() => (drag.current = -1)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => move(drag.current, i)}
+                  onDragStart={(e) => {
+                    drag.current = i;
+                    e.dataTransfer.setData("text/plain", String(i));
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => {
+                    drag.current = -1;
+                    highlight(-1);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (drag.current >= 0) highlight(i);
+                  }}
+                  onDrop={(e) => {
+                    if (drag.current >= 0) {
+                      e.preventDefault();
+                      move(drag.current, i);
+                    }
+                  }}
                 >
                   {many && (
                     <div
@@ -401,6 +496,23 @@ export default function Editor({
                         if (e.pointerType === "mouse") return;
                         const el = e.currentTarget;
                         el.setPointerCapture(e.pointerId);
+                        el.onpointermove = (ev) => {
+                          const row = document
+                            .elementFromPoint(ev.clientX, ev.clientY)
+                            ?.closest("article");
+                          highlight(
+                            row
+                              ? Array.from(row.parentElement!.children).indexOf(
+                                  row,
+                                )
+                              : -1,
+                          );
+                        };
+                        el.onlostpointercapture = () => {
+                          highlight(-1);
+                          el.onpointermove = null;
+                          el.onpointerup = null;
+                        };
                         el.onpointerup = (ev) => {
                           const target = document
                             .elementFromPoint(ev.clientX, ev.clientY)
@@ -423,7 +535,8 @@ export default function Editor({
                     <img
                       style={{ transform: "rotate(" + s.rotation + "deg)" }}
                       src={s.thumb}
-                      alt="Pratinjau"
+                      draggable={false}
+                      alt={"Halaman pertama " + s.file.name}
                     />
                   </div>
                   <div className="details">
@@ -474,7 +587,8 @@ export default function Editor({
                       onClick={() => {
                         release(s);
                         for (const a of session.current)
-                          if (a.thumb === s.thumb) session.current.delete(a);
+                          if (a === s || (image && a.thumb === s.thumb))
+                            session.current.delete(a);
                         replace(items.filter((a) => a !== s));
                       }}
                     >
@@ -490,7 +604,7 @@ export default function Editor({
               <>
                 <h2>{many ? "Ringkasan" : "Pengaturan"}</h2>
                 {many && (
-                  <div className="stats">
+                  <div className="stats" aria-live="polite">
                     <p>
                       Jumlah file <span>{items.length}</span>
                     </p>
@@ -562,19 +676,34 @@ export default function Editor({
                 )}
                 <label>
                   Nama file hasil
-                  <input
-                    value={name}
-                    onChange={(e) => rename(e.target.value)}
-                  />
+                  <span className={merging ? "pdf-name" : undefined}>
+                    <input
+                      value={name}
+                      onChange={(e) => rename(e.target.value)}
+                      onBlur={() => {
+                        if (merging) rename(pdfName(name));
+                      }}
+                    />
+                    {merging && <span>.pdf</span>}
+                  </span>
                 </label>
               </>
+            )}
+            {merging && items.length < 2 && (
+              <p className="hint">
+                Tambahkan satu PDF lagi untuk menggabungkan file.
+              </p>
+            )}
+            {merging && !pdfName(name) && (
+              <p className="hint">Isi nama file hasil.</p>
             )}
             <button
               className="primary"
               disabled={
+                !!busy ||
                 invalid ||
                 !name.trim() ||
-                (id === 0 && items.length < 2) ||
+                (merging && (items.length < 2 || !pdfName(name))) ||
                 (sign && !ink.length)
               }
               onClick={run}
@@ -582,25 +711,24 @@ export default function Editor({
               {sign ? "Terapkan tanda tangan" : title}
               {!sign && <ArrowRight />}
             </button>
+            {merging && (
+              <p className="hint">
+                Formulir interaktif dan tanda tangan digital mungkin tidak
+                berfungsi setelah digabung.
+              </p>
+            )}
             {privacy}
           </aside>
         </div>
       )}
       {busy && (
-        <div className="loading" role="status">
-          {busy}
-          {first && (
-            <button
-              className="outline"
-              onClick={() => {
-                controller.current?.abort();
-                wait("");
-              }}
-            >
-              Batal
-            </button>
-          )}
-        </div>
+        <Processing
+          text={busy}
+          cancel={() => {
+            controller.current?.abort();
+            wait("");
+          }}
+        />
       )}
     </section>
   );
