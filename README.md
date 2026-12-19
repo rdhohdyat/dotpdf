@@ -42,6 +42,7 @@ Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://
 | `npm run dev` | Jalankan server pengembangan dengan pembaruan otomatis. |
 | `npm run lint` | Periksa kode dengan ESLint. |
 | `npm run build` | Periksa tipe TypeScript dan buat berkas produksi di `dist/`. |
+| `npm run test:split` | Buat build dan uji pemilihan halaman, hasil PDF, dan ZIP di Chrome lokal. |
 | `npm run test:merge` | Buat build dan uji Gabung PDF di Chrome lokal dengan Playwright. |
 | `npm run preview` | Tinjau hasil build secara lokal. |
 
@@ -56,6 +57,7 @@ Antarmuka menggunakan React, TypeScript, dan Vite. Ikon memadukan Lucide React d
 | [App.tsx](src/App.tsx) | Beranda, navigasi, tema, dan dialog informasi. |
 | [Editor.tsx](src/Editor.tsx) | Pemilihan file, pengaturan alat, pratinjau, dan unduhan. |
 | [Sign.tsx](src/Sign.tsx) | Menggambar dan menempatkan tanda tangan dengan Signature Pad. |
+| [PagePicker.tsx](src/PagePicker.tsx) dan [split.worker.ts](src/split.worker.ts) | Pemilihan halaman lewat pratinjau serta pembuatan PDF dan ZIP di Web Worker. |
 | [merge.worker.ts](src/merge.worker.ts) | Menggabungkan halaman di Web Worker agar pengguna bisa membatalkan proses. |
 | [pdf.ts](src/pdf.ts) | Membaca halaman dengan PDF.js, menyusun PDF dengan pdf-lib, mengolah gambar dengan Canvas, dan membuat arsip dengan JSZip. |
 | [Art.tsx](src/Art.tsx) | Ilustrasi dan ikon khusus DotPDF. |
