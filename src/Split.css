@@ -111,3 +111,17 @@
     height: 122px;
   }
 }
+
+.page-size {
+  display: block;
+  text-align: left;
+  padding: 0 4px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+aside input[type="range"] {
+  accent-color: var(--red);
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}

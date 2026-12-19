@@ -12,7 +12,7 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 | Pisah PDF | Ambil halaman pilihan, pisahkan per rentang, atau buat satu PDF per halaman. |
 | Kompres PDF | Perkecil ukuran PDF dengan pilihan Ringan, Seimbang, atau Maksimal. |
 | Gambar ke PDF | Susun JPG, PNG, atau WebP menjadi satu PDF. Putar gambar, atur kertas dan margin, lalu ketuk gambar untuk memeriksa pratinjau setiap halaman. |
-| PDF ke Gambar | Simpan halaman pilihan sebagai JPG atau PNG dengan resolusi yang bisa diatur. |
+| PDF ke Gambar | Pilih halaman, atur resolusi dan kualitas JPG, lalu unduh satu JPG atau PNG maupun beberapa gambar dalam ZIP. |
 | Tanda Tangan | Gambar tanda tangan, pilih warna tinta, lalu atur posisi dan ukurannya pada halaman PDF. |
 
 **Contoh pemilihan halaman** — Masukkan `1-3,5` di **Pisah PDF**. Mode **Ambil halaman** menghasilkan satu PDF berisi empat halaman. Mode **Pisah per rentang** menghasilkan dua PDF, masing-masing berisi halaman 1–3 dan halaman 5. Jika ada lebih dari satu file hasil, DotPDF mengemasnya dalam ZIP.
@@ -21,6 +21,7 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 
 - DotPDF memproses dokumen dan tanda tangan di perangkat. Unduh hasil sebelum memuat ulang atau menutup tab karena sesi kerja tidak disimpan. Preferensi tema tersimpan di browser.
 - **Kompres PDF** mempertahankan teks yang sudah bisa dicari. Mode Ringan memadatkan struktur tanpa menurunkan kualitas gambar. Seimbang dan Maksimal juga memperkecil gambar yang didukung. Gambar dengan transparansi, filter khusus, atau lebih dari 16 megapiksel dilewati saat pengodean ulang. Jika hasil tidak lebih kecil, DotPDF menawarkan file asli. Dokumen dengan tanda tangan digital yang terdeteksi tidak diproses agar tanda tangan tidak rusak.
+- **PDF ke Gambar** menggunakan resolusi 72, 144, atau 216 dpi saat merender halaman. Periksa ukuran piksel di bawah pratinjau. Gambar dibatasi hingga 16 megapiksel dan 8.192 piksel per sisi. Jika memilih halaman `2,4` dalam format PNG, ZIP berisi `halaman-002.png` dan `halaman-004.png`.
 - **Gambar ke PDF** mengikuti orientasi foto dan menggunakan latar putih untuk area transparan. Pilih A4 untuk ukuran cetak atau Sesuai gambar untuk mengikuti dimensi gambar. Gambar besar diperkecil secara proporsional hingga maksimal 16 megapiksel dan 8.192 piksel per sisi saat konversi.
 - Tanda tangan yang ditambahkan bersifat visual dan tidak menyertakan sertifikat digital.
 - PDF yang memerlukan kata sandi belum didukung. Ukuran dokumen yang dapat diproses bergantung pada memori perangkat.
@@ -43,6 +44,7 @@ Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://
 | `npm run dev` | Jalankan server pengembangan dengan pembaruan otomatis. |
 | `npm run lint` | Periksa kode dengan ESLint. |
 | `npm run build` | Periksa tipe TypeScript dan buat berkas produksi di `dist/`. |
+| `npm run test:pdf-to-images` | Uji dimensi, rotasi, kualitas JPG, isi ZIP dan pembatalan ekspor di Chrome lokal. |
 | `npm run test:images` | Buat build dan uji urutan gambar, orientasi foto, pratinjau, dan hasil PDF di Chrome lokal. |
 | `npm run test:compress` | Uji kompresi, keterbacaan teks, dan ukuran hasil di Chrome lokal. |
 | `npm run test:split` | Buat build dan uji pemilihan halaman, hasil PDF, dan ZIP di Chrome lokal. |
@@ -64,6 +66,7 @@ Antarmuka menggunakan React, TypeScript, dan Vite. Ikon memadukan Lucide React d
 | [imageLayout.ts](src/imageLayout.ts) dan [images.worker.ts](src/images.worker.ts) | Tata letak halaman untuk pratinjau dan ekspor gambar ke PDF. |
 | [compress.worker.ts](src/compress.worker.ts) | Memadatkan struktur PDF dan mengoptimalkan gambar di perangkat. |
 | [merge.worker.ts](src/merge.worker.ts) | Menggabungkan halaman di Web Worker agar pengguna bisa membatalkan proses. |
-| [pdf.ts](src/pdf.ts) | Membaca halaman dengan PDF.js, menyusun PDF dengan pdf-lib, mengolah gambar dengan Canvas, dan membuat arsip dengan JSZip. |
+| [pdf.ts](src/pdf.ts) | Membaca halaman dengan PDF.js dan menempatkan tanda tangan dengan pdf-lib. |
+| [pdfToImages.ts](src/pdfToImages.ts) dan [archive.worker.ts](src/archive.worker.ts) | Merender JPG atau PNG dan mengemas beberapa gambar dalam ZIP. |
 | [Art.tsx](src/Art.tsx) | Ilustrasi dan ikon khusus DotPDF. |
 | [index.css](src/index.css) dan [App.css](src/App.css) | Tema, tata letak responsif, dan animasi interaksi. |

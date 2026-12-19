@@ -84,90 +84,42 @@ export function release(s: Source) {
   if (s.pdf) void s.pdf.destroy();
   else URL.revokeObjectURL(s.thumb);
 }
-export function ranges(input: string, total: number) {
-  const result: number[][] = [];
-  for (const part of input.split(",")) {
-    const match = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-    if (!match) return [];
-    const a = Number(match[1]),
-      b = Number(match[2] ?? a);
-    if (a < 1 || b < a || b > total) return [];
-    result.push(Array.from({ length: b - a + 1 }, (_, i) => i + a));
-  }
-  const pages = result.flat();
-  return pages.length === new Set(pages).size ? result : [];
-}
 export type Output = { blob: Blob; name: string; count: number };
-export async function processFiles(
-  id: number,
-  items: Source[],
-  settings: Settings,
-  groups: number[][],
+export async function signPdf(
+  first: Source,
   ink: Ink[],
   name: string,
   signal: AbortSignal,
 ): Promise<Output> {
-  const first = items[0],
-    doc = await PDFDocument.create();
-  const files: Output[] = [];
-  const save = async (pdf: PDFDocument, name: string) =>
-    files.push({
-      name: name + ".pdf",
-      blob: new Blob([new Uint8Array(await pdf.save())], {
-        type: "application/pdf",
-      }),
-      count: pdf.getPageCount(),
+  const src = await PDFDocument.load(await first.file.arrayBuffer());
+  for (const sig of ink) {
+    signal.throwIfAborted();
+    const page = src.getPage(sig.page - 1),
+      img = await src.embedPng(sig.url);
+    const view = (await first.pdf!.getPage(sig.page)).getViewport({
+      scale: 1,
     });
-  if (id === 5) {
-    const src = await PDFDocument.load(await first.file.arrayBuffer());
-    for (const sig of ink) {
-      const page = src.getPage(sig.page - 1),
-        img = await src.embedPng(sig.url);
-      const view = (await first.pdf!.getPage(sig.page)).getViewport({
-        scale: 1,
-      });
-      const w = sig.w * view.width,
-        h = (w * img.height) / img.width;
-      const [x, y] = view.convertToPdfPoint(
-        sig.x * view.width,
-        sig.y * view.height + h,
-      );
-      page.drawImage(img, {
-        x,
-        y,
-        width: w,
-        height: h,
-        rotate: page.getRotation(),
-      });
-    }
-    await save(src, name);
-  } else {
-    for (const n of groups.flat()) {
-      signal.throwIfAborted();
-      const p = await first.pdf!.getPage(n),
-        v = p.getViewport({ scale: 1 });
-      const jpg = settings.format === "jpg";
-      const canvas = await render(first.pdf!, n, v.width * settings.scale);
-      const url = canvas.toDataURL(
-        jpg ? "image/jpeg" : "image/png",
-        settings.quality / 100,
-      );
-      files.push({
-        name: name + "-" + String(n).padStart(3, "0") + "." + settings.format,
-        blob: await (await fetch(url)).blob(),
-        count: 1,
-      });
-    }
+    const w = sig.w * view.width,
+      h = (w * img.height) / img.width;
+    const [x, y] = view.convertToPdfPoint(
+      sig.x * view.width,
+      sig.y * view.height + h,
+    );
+    page.drawImage(img, {
+      x,
+      y,
+      width: w,
+      height: h,
+      rotate: page.getRotation(),
+    });
   }
-  if (doc.getPageCount()) await save(doc, name);
+
   signal.throwIfAborted();
-  if (files.length === 1) return files[0];
-  const { default: Zip } = await import("jszip");
-  const zip = new Zip();
-  files.forEach((f) => zip.file(f.name, f.blob));
   return {
-    name: name + ".zip",
-    count: files.length,
-    blob: await zip.generateAsync({ type: "blob" }),
+    name: name + ".pdf",
+    count: src.getPageCount(),
+    blob: new Blob([new Uint8Array(await src.save())], {
+      type: "application/pdf",
+    }),
   };
 }
