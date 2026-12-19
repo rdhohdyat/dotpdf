@@ -4,7 +4,6 @@ import {
   type PDFDocumentProxy,
 } from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { PDFDocument } from "pdf-lib";
 GlobalWorkerOptions.workerSrc = worker;
 export type Source = {
   file: File;
@@ -16,6 +15,9 @@ export type Source = {
 };
 export type Ink = {
   url: string;
+  aspect: number;
+  // Normalized height divided by normalized width on this page.
+  ratio: number;
   x: number;
   y: number;
   w: number;
@@ -85,41 +87,3 @@ export function release(s: Source) {
   else URL.revokeObjectURL(s.thumb);
 }
 export type Output = { blob: Blob; name: string; count: number };
-export async function signPdf(
-  first: Source,
-  ink: Ink[],
-  name: string,
-  signal: AbortSignal,
-): Promise<Output> {
-  const src = await PDFDocument.load(await first.file.arrayBuffer());
-  for (const sig of ink) {
-    signal.throwIfAborted();
-    const page = src.getPage(sig.page - 1),
-      img = await src.embedPng(sig.url);
-    const view = (await first.pdf!.getPage(sig.page)).getViewport({
-      scale: 1,
-    });
-    const w = sig.w * view.width,
-      h = (w * img.height) / img.width;
-    const [x, y] = view.convertToPdfPoint(
-      sig.x * view.width,
-      sig.y * view.height + h,
-    );
-    page.drawImage(img, {
-      x,
-      y,
-      width: w,
-      height: h,
-      rotate: page.getRotation(),
-    });
-  }
-
-  signal.throwIfAborted();
-  return {
-    name: name + ".pdf",
-    count: src.getPageCount(),
-    blob: new Blob([new Uint8Array(await src.save())], {
-      type: "application/pdf",
-    }),
-  };
-}

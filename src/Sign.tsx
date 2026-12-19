@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef, type PointerEvent } from "react";
-import SignaturePad from "signature_pad";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -7,8 +6,33 @@ import {
   Plus,
   Minus,
   Trash2,
+  CopyPlus,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { render, type Ink, type Source } from "./pdf";
+import SignatureDialog, { type Signature } from "./SignatureDialog";
+
+function adjust(start: Ink, dx: number, dy: number, dw: number): Ink {
+  const w = Math.min(
+    1 - start.x,
+    (1 - start.y) / start.ratio,
+    Math.max(Math.min(0.05, 0.05 / start.ratio), start.w + dw),
+  );
+  const x = Math.max(0, Math.min(1 - w, start.x + dx));
+  const y = Math.max(0, Math.min(1 - w * start.ratio, start.y + dy));
+  return { ...start, x, y, w };
+}
+const controls = [
+  ["Kiri", ArrowLeft, -0.01, 0, 0],
+  ["Atas", ArrowUp, 0, -0.01, 0],
+  ["Bawah", ArrowDown, 0, 0.01, 0],
+  ["Kanan", ArrowRight, 0.01, 0, 0],
+  ["Kecilkan", Minus, 0, 0, -0.02],
+  ["Besarkan", Plus, 0, 0, 0.02],
+] as const;
 export default function Sign({
   source,
   ink,
@@ -18,62 +42,88 @@ export default function Sign({
   ink: Ink[];
   change: (i: Ink[]) => void;
 }) {
-  const [page, setPage] = useState(1),
+  const [page, setPage] = useState(ink[0]?.page ?? 1),
     [zoom, setZoom] = useState(100),
-    [url, setUrl] = useState(source.thumb),
-    [color, choose] = useState("#111111"),
-    [selected, select] = useState(0);
-  const pad = useRef<SignaturePad | null>(null),
-    canvas = useRef<HTMLCanvasElement>(null),
-    modal = useRef<HTMLDialogElement>(null);
+    [selected, select] = useState(0),
+    [drawing, draw] = useState(false);
+  const [preview, show] = useState<{
+    page: number;
+    url: string;
+    aspect: number;
+  }>();
+  const stage = useRef<HTMLDivElement>(null);
+  const current = preview?.page === page ? preview : undefined;
+  const active = ink[selected]?.page === page ? ink[selected] : undefined;
   useEffect(() => {
     let alive = true;
-    render(source.pdf!, page, 1100)
-      .then((c) => {
-        if (alive) setUrl(c.toDataURL());
+    stage.current?.scrollTo(0, 0);
+    const pdf = source.pdf!;
+    Promise.all([render(pdf, page, 1200), pdf.getPage(page)])
+      .then(([canvas, p]) => {
+        if (!alive) return;
+        const view = p.getViewport({ scale: 1 });
+        show({
+          page,
+          url: canvas.toDataURL(),
+          aspect: view.width / view.height,
+        });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) show({ page, url: "", aspect: 1 });
+      });
     return () => {
       alive = false;
     };
   }, [source, page]);
-  useEffect(() => {
-    const p = new SignaturePad(canvas.current!);
-    pad.current = p;
-    return () => p.off();
-  }, []);
-  function add(url: string) {
+
+  function add(signature: Signature) {
+    if (!current?.url) return;
+    const aspect = signature.width / signature.height;
+    const ratio = current.aspect / aspect;
+    const w = Math.min(0.34, 0.3 / ratio);
+    const offset = ink.filter((s) => s.page === page).length % 4;
     select(ink.length);
-    change([...ink, { url, x: 0.12, y: 0.6, w: 0.34, page }]);
-    modal.current?.close();
+    change([
+      ...ink,
+      {
+        url: signature.url,
+        aspect,
+        x: 0.12 + offset * 0.08,
+        y: 0.6 - offset * 0.15,
+        w,
+        ratio,
+        page,
+      },
+    ]);
+    draw(false);
+  }
+  function remove(i: number) {
+    change(ink.filter((_, j) => j !== i));
+    if (i <= selected) select(Math.max(0, selected - 1));
+  }
+  function replace(i: number, sig: Ink) {
+    change(ink.map((s, j) => (j === i ? sig : s)));
   }
   function drag(e: PointerEvent<HTMLDivElement>, i: number) {
+    if (!e.isPrimary || e.button !== 0) return;
     select(i);
     e.preventDefault();
     const el = e.currentTarget,
       box = el.parentElement!.getBoundingClientRect(),
       start = ink[i],
       resize = e.target instanceof HTMLSpanElement;
-    const ratio = el.offsetHeight / box.height / start.w;
     el.setPointerCapture(e.pointerId);
     el.onpointermove = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
       const dx = (ev.clientX - e.clientX) / box.width,
         dy = (ev.clientY - e.clientY) / box.height;
-      const w = resize
-        ? Math.min(
-            1 - start.x,
-            (1 - start.y) / ratio,
-            Math.max(0.1, start.w + dx),
-          )
-        : start.w;
-      const x = resize ? start.x : Math.max(0, Math.min(1 - w, start.x + dx));
-      const y = resize
-        ? start.y
-        : Math.max(0, Math.min(1 - w * ratio, start.y + dy));
-      change(ink.map((s, j) => (j === i ? { ...start, w, x, y } : s)));
+      replace(i, resize ? adjust(start, 0, 0, dx) : adjust(start, dx, dy, 0));
     };
-    el.onlostpointercapture = () => (el.onpointermove = null);
+    el.onlostpointercapture = () => {
+      el.onpointermove = null;
+    };
   }
+
   return (
     <>
       <section className="viewer">
@@ -112,31 +162,50 @@ export default function Sign({
             <Maximize />
           </button>
         </div>
-        <div className="stage">
-          <div
-            className="paper"
-            style={{ width: "calc(var(--paper) * " + zoom / 100 + ")" }}
-          >
-            <img src={url} alt={"Halaman " + page} />
-            {ink.map(
-              (s, i) =>
-                s.page === page && (
-                  <div
-                    key={i}
-                    className={"ink " + (i === selected ? "active" : "")}
-                    onPointerDown={(e) => drag(e, i)}
-                    style={{
-                      left: s.x * 100 + "%",
-                      top: s.y * 100 + "%",
-                      width: s.w * 100 + "%",
-                    }}
-                  >
-                    <img draggable={false} src={s.url} alt="Tanda tangan" />
-                    <span />
-                  </div>
-                ),
-            )}
-          </div>
+
+        <div className="stage" ref={stage}>
+          {current?.url ? (
+            <div
+              className="paper"
+              style={{
+                width: "calc(var(--paper) * " + zoom / 100 + ")",
+                aspectRatio: current.aspect,
+              }}
+            >
+              <img
+                src={current.url}
+                alt={"Halaman " + page}
+                draggable={false}
+              />
+              {ink.map(
+                (s, i) =>
+                  s.page === page && (
+                    <div
+                      key={i}
+                      className={"ink " + (i === selected ? "active" : "")}
+                      onPointerDown={(e) => drag(e, i)}
+                      style={{
+                        left: s.x * 100 + "%",
+                        top: s.y * 100 + "%",
+                        width: s.w * 100 + "%",
+                        height: s.w * s.ratio * 100 + "%",
+                      }}
+                    >
+                      <img
+                        draggable={false}
+                        src={s.url}
+                        alt={"Tanda tangan " + (i + 1)}
+                      />
+                      {i === selected && <span />}
+                    </div>
+                  ),
+              )}
+            </div>
+          ) : (
+            <p role="status">
+              {current ? "Halaman tidak bisa ditampilkan." : "Memuat halaman…"}
+            </p>
+          )}
         </div>
       </section>
       <section className="sign">
@@ -144,16 +213,29 @@ export default function Sign({
         {ink.map((s, i) => (
           <div className="row sample" key={i}>
             <button
+              aria-label={"Pilih tanda tangan " + (i + 1)}
+              aria-pressed={i === selected && page === s.page}
               onClick={() => {
                 select(i);
                 setPage(s.page);
               }}
             >
-              <img src={s.url} alt={"Pilih tanda tangan " + (i + 1)} />
+              <img src={s.url} alt="" />
+              Hal. {s.page}
             </button>
             <button
-              aria-label="Hapus tanda tangan"
-              onClick={() => change(ink.filter((_, j) => j !== i))}
+              aria-label={
+                "Salin tanda tangan " + (i + 1) + " ke halaman " + page
+              }
+              title={"Salin ke halaman " + page}
+              disabled={!current?.url}
+              onClick={() => add({ url: s.url, width: s.aspect, height: 1 })}
+            >
+              <CopyPlus size={19} />
+            </button>
+            <button
+              aria-label={"Hapus tanda tangan " + (i + 1)}
+              onClick={() => remove(i)}
             >
               <Trash2 />
             </button>
@@ -161,83 +243,34 @@ export default function Sign({
         ))}
         <button
           className="outline"
-          onClick={() => {
-            pad.current!.clear();
-            pad.current!.penColor = color;
-            modal.current?.showModal();
-            const c = canvas.current!;
-            c.getContext("2d")!.setTransform(
-              c.width / c.clientWidth,
-              0,
-              0,
-              c.height / c.clientHeight,
-              0,
-              0,
-            );
-          }}
+          disabled={!current?.url}
+          onClick={() => draw(true)}
         >
           <Plus />
           Buat tanda tangan
         </button>
-        <div className="row colors">
-          Warna tinta{" "}
-          {["#111111", "#193965", "#e42118"].map((c, i) => (
-            <button
-              key={c}
-              aria-label={["Hitam", "Biru", "Merah"][i]}
-              aria-pressed={color === c}
-              onClick={() => {
-                choose(c);
-                const sig = ink[selected];
-                if (!sig) return;
-                const img = new Image();
-                img.onload = () => {
-                  const can = document.createElement("canvas");
-                  can.width = img.width;
-                  can.height = img.height;
-                  const ctx = can.getContext("2d")!;
-                  ctx.drawImage(img, 0, 0);
-                  ctx.globalCompositeOperation = "source-in";
-                  ctx.fillStyle = c;
-                  ctx.fillRect(0, 0, can.width, can.height);
-                  change(
-                    ink.map((s, j) =>
-                      selected === j ? { ...s, url: can.toDataURL() } : s,
-                    ),
-                  );
-                };
-                img.src = sig.url;
-              }}
-            >
-              <i style={{ background: c }} />
-            </button>
-          ))}
-        </div>
-        <p>
-          Geser tanda tangan untuk mengatur posisi. Tarik sudut kanan bawah
-          untuk mengubah ukuran.
-        </p>
-        <dialog ref={modal}>
-          <h2>Buat tanda tangan</h2>
-          <canvas
-            ref={canvas}
-            width="700"
-            height="280"
-            style={{ touchAction: "none" }}
-          />
-          <div className="row">
-            <button onClick={() => modal.current?.close()}>Batal</button>
-            <button onClick={() => pad.current?.clear()}>Bersihkan</button>
-            <button
-              className="primary"
-              onClick={() => {
-                if (!pad.current!.isEmpty()) add(pad.current!.toDataURL());
-              }}
-            >
-              Gunakan
-            </button>
-          </div>
-        </dialog>
+        {drawing && <SignatureDialog add={add} close={() => draw(false)} />}
+        {active && (
+          <>
+            <p>
+              Geser tanda tangan dan tarik sudutnya untuk mengubah ukuran, atau
+              gunakan tombol berikut.
+            </p>
+            <div className="adjust" role="group" aria-label="Posisi dan ukuran">
+              {controls.map(([label, Icon, dx, dy, dw]) => (
+                <button
+                  key={label}
+                  aria-label={label + " tanda tangan"}
+                  title={label}
+                  onClick={() => replace(selected, adjust(active, dx, dy, dw))}
+                >
+                  <Icon size={18} />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <p>Tanda tangan ini berupa gambar tanpa sertifikat digital.</p>
       </section>
     </>
   );

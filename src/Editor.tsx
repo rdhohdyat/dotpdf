@@ -22,11 +22,11 @@ import { CompressionOptions, SizeComparison } from "./Compression";
 import ImagePreview from "./ImagePreview";
 import { imagesToPdf } from "./imagesToPdf";
 import { pdfToImages, imageName } from "./pdfToImages";
+import { signPdf } from "./signPdf";
 import Sign from "./Sign";
 import {
   read,
   release,
-  signPdf,
   type Ink,
   type Output,
   type Source,
@@ -211,8 +211,8 @@ export default function Editor({
     exporting = id === 4,
     choosingPages = splitting || exporting,
     many = image || merging,
-    namedPdf = merging || compressing || image,
     sign = id === 5,
+    namedPdf = merging || compressing || image || sign,
     first = items[0],
     total = items.reduce((a, f) => a + f.count, 0),
     selection = choosingPages ? parsePages(input, total, opt.mode) : null,
@@ -341,13 +341,7 @@ export default function Editor({
           abort.signal,
           wait,
         );
-      else
-        output = await signPdf(
-          first,
-          ink,
-          name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
-          abort.signal,
-        );
+      else output = await signPdf(first, ink, name, abort.signal, wait);
       if (!abort.signal.aborted) {
         result(output);
         window.scrollTo(0, 0);
@@ -355,7 +349,7 @@ export default function Editor({
     } catch (reason) {
       if (!abort.signal.aborted)
         fail(
-          !sign && reason instanceof Error
+          reason instanceof Error
             ? reason.message
             : "File gagal diproses. Coba kurangi ukuran atau jumlah halaman.",
         );
@@ -435,7 +429,7 @@ export default function Editor({
           {title}
           <b />
         </h1>
-        {first && choosingPages && (
+        {first && (choosingPages || sign) && (
           <button
             className="outline"
             onClick={() => {
@@ -796,33 +790,29 @@ export default function Editor({
                     choose={choose}
                   />
                 )}
-                <label>
-                  Nama file hasil
-                  <span
-                    className={
-                      namedPdf || choosingPages ? "pdf-name" : undefined
-                    }
-                  >
-                    <input
-                      value={name}
-                      onChange={(e) => rename(e.target.value)}
-                      onBlur={() => {
-                        if (namedPdf) rename(pdfName(name));
-                        if (splitting) rename(splitName(name));
-                        if (exporting) rename(imageName(name));
-                      }}
-                    />
-                    {exporting && (
-                      <span>.{pageCount > 1 ? "zip" : opt.format}</span>
-                    )}
-                    {namedPdf && <span>.pdf</span>}
-                    {splitting && (
-                      <span>{groups.length > 1 ? ".zip" : ".pdf"}</span>
-                    )}
-                  </span>
-                </label>
               </>
             )}
+            <label>
+              Nama file hasil
+              <span className="pdf-name">
+                <input
+                  value={name}
+                  onChange={(e) => rename(e.target.value)}
+                  onBlur={() => {
+                    if (namedPdf) rename(pdfName(name));
+                    if (splitting) rename(splitName(name));
+                    if (exporting) rename(imageName(name));
+                  }}
+                />
+                {exporting && (
+                  <span>.{pageCount > 1 ? "zip" : opt.format}</span>
+                )}
+                {namedPdf && <span>.pdf</span>}
+                {splitting && (
+                  <span>{groups.length > 1 ? ".zip" : ".pdf"}</span>
+                )}
+              </span>
+            </label>
             {merging && items.length < 2 && (
               <p className="hint">
                 Tambahkan satu PDF lagi untuk menggabungkan file.
@@ -853,7 +843,7 @@ export default function Editor({
                     : title}
               {!sign && <ArrowRight />}
             </button>
-            {(merging || splitting) && (
+            {(merging || splitting || sign) && (
               <p className="hint">
                 Formulir interaktif dan tanda tangan digital mungkin tidak
                 berfungsi setelah PDF diproses.
