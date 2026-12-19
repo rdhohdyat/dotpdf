@@ -19,6 +19,8 @@ import { parsePages, split, splitName } from "./split";
 import { PagePicker, GroupPreview } from "./PagePicker";
 import { compress, type Level } from "./compress";
 import { CompressionOptions, SizeComparison } from "./Compression";
+import ImagePreview from "./ImagePreview";
+import { imagesToPdf } from "./imagesToPdf";
 import Sign from "./Sign";
 import {
   read,
@@ -206,7 +208,8 @@ export default function Editor({
     splitting = id === 1,
     compressing = id === 2,
     image = id === 3,
-    many = image || id === 0,
+    many = image || merging,
+    namedPdf = merging || compressing || image,
     sign = id === 5,
     first = items[0],
     total = items.reduce((a, f) => a + f.count, 0),
@@ -275,10 +278,13 @@ export default function Editor({
         added.push(item);
       } catch (reason) {
         rejected.push(
-          file.name +
-            (reason instanceof Error && reason.name === "PasswordException"
-              ? " membutuhkan kata sandi."
-              : " tidak bisa dibaca. Periksa format dan kondisi file."),
+          image
+            ? file.name +
+                " tidak bisa dibaca. Gunakan gambar JPG, PNG, atau WebP."
+            : file.name +
+                (reason instanceof Error && reason.name === "PasswordException"
+                  ? " membutuhkan kata sandi."
+                  : " tidak bisa dibaca. Periksa format dan kondisi file."),
         );
       }
     }
@@ -311,25 +317,28 @@ export default function Editor({
     fail("");
     wait("Memproses file…");
     try {
-      const output = compressing
-        ? await compress(first, name, level, abort.signal, wait)
-        : splitting
-          ? await split(
-              { file: first.file, total, groups, name: splitName(name) },
-              abort.signal,
-              wait,
-            )
-          : merging
-            ? await merge(items, name, abort.signal, wait)
-            : await processFiles(
-                id,
-                items,
-                opt,
-                groups,
-                ink,
-                name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
-                abort.signal,
-              );
+      let output: Output;
+      if (image)
+        output = await imagesToPdf(items, opt, name, abort.signal, wait);
+      else if (compressing)
+        output = await compress(first, name, level, abort.signal, wait);
+      else if (splitting)
+        output = await split(
+          { file: first.file, total, groups, name: splitName(name) },
+          abort.signal,
+          wait,
+        );
+      else if (merging) output = await merge(items, name, abort.signal, wait);
+      else
+        output = await processFiles(
+          id,
+          items,
+          opt,
+          groups,
+          ink,
+          name.trim().replace(/\.(pdf|zip|png|jpg)$/i, ""),
+          abort.signal,
+        );
       if (!abort.signal.aborted) {
         result(output);
         window.scrollTo(0, 0);
@@ -337,7 +346,7 @@ export default function Editor({
     } catch (reason) {
       if (!abort.signal.aborted)
         fail(
-          (merging || splitting || compressing) && reason instanceof Error
+          (namedPdf || splitting) && reason instanceof Error
             ? reason.message
             : "File gagal diproses. Coba kurangi ukuran atau jumlah halaman.",
         );
@@ -375,7 +384,7 @@ export default function Editor({
     );
   }
   const invalid =
-    (compressing && !pdfName(name)) ||
+    (namedPdf && !pdfName(name)) ||
     (splitting && (!groups.length || !splitName(name))) ||
     (id === 4 && !groups.length);
   if (out)
@@ -432,16 +441,28 @@ export default function Editor({
           </button>
         )}
         {first && many && (
-          <button className="outline" onClick={() => picker.current?.click()}>
+          <button
+            className={image ? "outline add-images" : "outline"}
+            aria-label={image ? "Tambah gambar" : undefined}
+            onClick={() => picker.current?.click()}
+          >
             <Plus />
-            Tambah file
+            {image ? (
+              <>
+                Tambah<span>gambar</span>
+              </>
+            ) : (
+              "Tambah file"
+            )}
           </button>
         )}
         <p>
           {!first
             ? desc
             : many
-              ? "Seret file untuk mengubah urutan."
+              ? image
+                ? "Seret gambar untuk mengatur urutan. Ketuk gambar untuk melihat pratinjau."
+                : "Seret file untuk mengubah urutan."
               : first.file.name}
         </p>
       </div>
@@ -489,7 +510,8 @@ export default function Editor({
       ) : (
         <div
           className={
-            "workspace " + (sign ? "signing" : merging ? "merging" : "")
+            "workspace " +
+            (sign ? "signing" : merging ? "merging" : image ? "images" : "")
           }
           onDragOver={(e) => {
             if (many && e.dataTransfer.types.includes("Files"))
@@ -581,20 +603,34 @@ export default function Editor({
                       {String(i + 1).padStart(2, "0")}
                     </div>
                   )}
-                  <div className="thumb">
-                    <img
-                      style={{ transform: "rotate(" + s.rotation + "deg)" }}
-                      src={s.thumb}
-                      draggable={false}
-                      alt={"Halaman pertama " + s.file.name}
-                    />
-                  </div>
+                  {image ? (
+                    <ImagePreview source={s} settings={opt} index={i} />
+                  ) : (
+                    <div className="thumb">
+                      <img
+                        src={s.thumb}
+                        draggable={false}
+                        alt={"Halaman pertama " + s.file.name}
+                      />
+                    </div>
+                  )}
                   <div className="details">
                     <strong>{s.file.name}</strong>
                     <p>
-                      {image
-                        ? Math.round(s.file.size / 1024) + " KB"
-                        : s.count + " halaman"}
+                      {image ? (
+                        <>
+                          {s.rotation % 180
+                            ? s.dimensions?.height
+                            : s.dimensions?.width}{" "}
+                          ×{" "}
+                          {s.rotation % 180
+                            ? s.dimensions?.width
+                            : s.dimensions?.height}{" "}
+                          px
+                        </>
+                      ) : (
+                        s.count + " halaman"
+                      )}
                     </p>
                   </div>
                   <div className="actions">
@@ -714,8 +750,8 @@ export default function Editor({
                       })}
                     {options("margin", "Margin", {
                       0: "Tanpa margin",
-                      16: "Kecil",
-                      36: "Besar",
+                      16: "Kecil (16 pt)",
+                      36: "Besar (36 pt)",
                     })}
                   </>
                 )}
@@ -739,21 +775,17 @@ export default function Editor({
                 <label>
                   Nama file hasil
                   <span
-                    className={
-                      merging || splitting || compressing
-                        ? "pdf-name"
-                        : undefined
-                    }
+                    className={namedPdf || splitting ? "pdf-name" : undefined}
                   >
                     <input
                       value={name}
                       onChange={(e) => rename(e.target.value)}
                       onBlur={() => {
-                        if (merging || compressing) rename(pdfName(name));
+                        if (namedPdf) rename(pdfName(name));
                         if (splitting) rename(splitName(name));
                       }}
                     />
-                    {(merging || compressing) && <span>.pdf</span>}
+                    {namedPdf && <span>.pdf</span>}
                     {splitting && (
                       <span>{groups.length > 1 ? ".zip" : ".pdf"}</span>
                     )}
@@ -766,7 +798,7 @@ export default function Editor({
                 Tambahkan satu PDF lagi untuk menggabungkan file.
               </p>
             )}
-            {(((merging || compressing) && !pdfName(name)) ||
+            {((namedPdf && !pdfName(name)) ||
               (splitting && !splitName(name))) && (
               <p className="hint">Isi nama file hasil.</p>
             )}
@@ -776,12 +808,12 @@ export default function Editor({
                 !!busy ||
                 invalid ||
                 !name.trim() ||
-                (merging && (items.length < 2 || !pdfName(name))) ||
+                (merging && items.length < 2) ||
                 (sign && !ink.length)
               }
               onClick={run}
             >
-              {sign ? "Terapkan tanda tangan" : title}
+              {image ? "Buat PDF" : sign ? "Terapkan tanda tangan" : title}
               {!sign && <ArrowRight />}
             </button>
             {(merging || splitting) && (

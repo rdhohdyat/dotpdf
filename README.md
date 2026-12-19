@@ -11,7 +11,7 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 | Gabung PDF | Urutkan dua PDF atau lebih, lalu simpan sebagai satu dokumen. |
 | Pisah PDF | Ambil halaman pilihan, pisahkan per rentang, atau buat satu PDF per halaman. |
 | Kompres PDF | Perkecil ukuran PDF dengan pilihan Ringan, Seimbang, atau Maksimal. |
-| Gambar ke PDF | Susun dan putar gambar JPG, PNG, atau WebP. Atur ukuran kertas, orientasi, dan margin. |
+| Gambar ke PDF | Susun JPG, PNG, atau WebP menjadi satu PDF. Putar gambar, atur kertas dan margin, lalu ketuk gambar untuk memeriksa pratinjau setiap halaman. |
 | PDF ke Gambar | Simpan halaman pilihan sebagai JPG atau PNG dengan resolusi yang bisa diatur. |
 | Tanda Tangan | Gambar tanda tangan, pilih warna tinta, lalu atur posisi dan ukurannya pada halaman PDF. |
 
@@ -21,6 +21,7 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 
 - DotPDF memproses dokumen dan tanda tangan di perangkat. Unduh hasil sebelum memuat ulang atau menutup tab karena sesi kerja tidak disimpan. Preferensi tema tersimpan di browser.
 - **Kompres PDF** mempertahankan teks yang sudah bisa dicari. Mode Ringan memadatkan struktur tanpa menurunkan kualitas gambar. Seimbang dan Maksimal juga memperkecil gambar yang didukung. Gambar dengan transparansi, filter khusus, atau lebih dari 16 megapiksel dilewati saat pengodean ulang. Jika hasil tidak lebih kecil, DotPDF menawarkan file asli. Dokumen dengan tanda tangan digital yang terdeteksi tidak diproses agar tanda tangan tidak rusak.
+- **Gambar ke PDF** mengikuti orientasi foto dan menggunakan latar putih untuk area transparan. Pilih A4 untuk ukuran cetak atau Sesuai gambar untuk mengikuti dimensi gambar. Gambar besar diperkecil secara proporsional hingga maksimal 16 megapiksel dan 8.192 piksel per sisi saat konversi.
 - Tanda tangan yang ditambahkan bersifat visual dan tidak menyertakan sertifikat digital.
 - PDF yang memerlukan kata sandi belum didukung. Ukuran dokumen yang dapat diproses bergantung pada memori perangkat.
 
@@ -42,6 +43,7 @@ Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://
 | `npm run dev` | Jalankan server pengembangan dengan pembaruan otomatis. |
 | `npm run lint` | Periksa kode dengan ESLint. |
 | `npm run build` | Periksa tipe TypeScript dan buat berkas produksi di `dist/`. |
+| `npm run test:images` | Buat build dan uji urutan gambar, orientasi foto, pratinjau, dan hasil PDF di Chrome lokal. |
 | `npm run test:compress` | Uji kompresi, keterbacaan teks, dan ukuran hasil di Chrome lokal. |
 | `npm run test:split` | Buat build dan uji pemilihan halaman, hasil PDF, dan ZIP di Chrome lokal. |
 | `npm run test:merge` | Buat build dan uji Gabung PDF di Chrome lokal dengan Playwright. |
@@ -59,6 +61,7 @@ Antarmuka menggunakan React, TypeScript, dan Vite. Ikon memadukan Lucide React d
 | [Editor.tsx](src/Editor.tsx) | Pemilihan file, pengaturan alat, pratinjau, dan unduhan. |
 | [Sign.tsx](src/Sign.tsx) | Menggambar dan menempatkan tanda tangan dengan Signature Pad. |
 | [PagePicker.tsx](src/PagePicker.tsx) dan [split.worker.ts](src/split.worker.ts) | Pemilihan halaman lewat pratinjau serta pembuatan PDF dan ZIP di Web Worker. |
+| [imageLayout.ts](src/imageLayout.ts) dan [images.worker.ts](src/images.worker.ts) | Tata letak halaman untuk pratinjau dan ekspor gambar ke PDF. |
 | [compress.worker.ts](src/compress.worker.ts) | Memadatkan struktur PDF dan mengoptimalkan gambar di perangkat. |
 | [merge.worker.ts](src/merge.worker.ts) | Menggabungkan halaman di Web Worker agar pengguna bisa membatalkan proses. |
 | [pdf.ts](src/pdf.ts) | Membaca halaman dengan PDF.js, menyusun PDF dengan pdf-lib, mengolah gambar dengan Canvas, dan membuat arsip dengan JSZip. |

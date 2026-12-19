@@ -12,6 +12,7 @@ export type Source = {
   thumb: string;
   count: number;
   rotation: number;
+  dimensions?: import("./imageLayout").Dimensions;
 };
 export type Ink = {
   url: string;
@@ -48,9 +49,18 @@ export async function read(file: File, image: boolean): Promise<Source> {
   if (image) {
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
       throw Error();
-    const bitmap = await createImageBitmap(file);
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+    });
+    const dimensions = { width: bitmap.width, height: bitmap.height };
     bitmap.close();
-    return { file, count: 1, rotation: 0, thumb: URL.createObjectURL(file) };
+    return {
+      file,
+      dimensions,
+      count: 1,
+      rotation: 0,
+      thumb: URL.createObjectURL(file),
+    };
   }
   const task = getDocument({
     data: await file.arrayBuffer(),
@@ -108,39 +118,7 @@ export async function processFiles(
       }),
       count: pdf.getPageCount(),
     });
-  if (id === 3) {
-    for (const s of items) {
-      signal.throwIfAborted();
-      const img = await createImageBitmap(s.file);
-      const c = document.createElement("canvas"),
-        ctx = c.getContext("2d")!;
-      c.width = s.rotation % 180 ? img.height : img.width;
-      c.height = s.rotation % 180 ? img.width : img.height;
-      ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.translate(c.width / 2, c.height / 2);
-      ctx.rotate((s.rotation * Math.PI) / 180);
-      ctx.drawImage(img, -img.width / 2, -img.height / 2);
-      img.close();
-      const pic = await doc.embedJpg(c.toDataURL("image/jpeg", 0.95));
-      const landscape =
-        settings.orientation === "L" ||
-        (settings.orientation === "auto" && pic.width > pic.height);
-      const m = settings.margin;
-      const [w, h] =
-        settings.paper === "A4"
-          ? landscape
-            ? [842, 595]
-            : [595, 842]
-          : [pic.width + 2 * m, pic.height + 2 * m];
-      const size = pic.scaleToFit(w - 2 * m, h - 2 * m);
-      doc.addPage([w, h]).drawImage(pic, {
-        ...size,
-        x: (w - size.width) / 2,
-        y: (h - size.height) / 2,
-      });
-    }
-  } else if (id === 5) {
+  if (id === 5) {
     const src = await PDFDocument.load(await first.file.arrayBuffer());
     for (const sig of ink) {
       const page = src.getPage(sig.page - 1),
