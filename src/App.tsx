@@ -66,9 +66,9 @@ const tools = [
 ];
 const info = {
   Tentang:
-    "DotPDF menyediakan enam alat untuk mengolah PDF di browser. Kamu bisa menggunakannya tanpa membuat akun.",
+    "DhoPDF menyediakan enam alat untuk mengolah PDF di browser. Kamu bisa menggunakannya tanpa membuat akun.",
   Privasi:
-    "Dokumen dan tanda tangan diproses di perangkatmu. Unduh hasil sebelum menutup atau memuat ulang halaman. DotPDF hanya menyimpan preferensi tema.",
+    "Dokumen dan tanda tangan diproses di perangkatmu. Unduh hasil sebelum menutup atau memuat ulang halaman. DhoPDF hanya menyimpan preferensi tema.",
   Bantuan:
     "Pilih alat, pilih file dari perangkat, lalu periksa pratinjau dan pengaturan. PDF yang dilindungi sandi belum didukung. Jika perangkat melambat, coba kurangi jumlah halaman.",
   Bahasa: "Bahasa Indonesia adalah bahasa yang tersedia saat ini.",
@@ -115,7 +115,7 @@ export default function App() {
       if (dirty.current) e.preventDefault();
     }
     document.title =
-      id < 0 ? "DotPDF · Alat PDF gratis" : tools[id][1] + " · DotPDF";
+      id < 0 ? "DhoPDF · Alat PDF gratis" : tools[id][1] + " · DhoPDF";
     window.scrollTo(0, 0);
     window.addEventListener("popstate", pop);
     // Check containment before React swaps the menu icon and detaches the click target.
@@ -163,7 +163,7 @@ export default function App() {
         {link(
           -1,
           <>
-            DotPDF
+            DhoPDF
             <b />
           </>,
           "logo",
@@ -249,7 +249,7 @@ export default function App() {
         )}
       </main>
       <footer>
-        © 2026 DotPDF<button onClick={() => show("Privasi")}>Privasi</button>
+        © 2026 DhoPDF<button onClick={() => show("Privasi")}>Privasi</button>
         <button onClick={() => show("Bantuan")}>Bantuan</button>
       </footer>
       <dialog ref={modal}>
