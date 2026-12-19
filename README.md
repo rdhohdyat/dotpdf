@@ -1,6 +1,6 @@
-# DhoPDF
+# DotPDF
 
-DhoPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa perlu mendaftar. Pilih alat, masukkan file, atur hasilnya, lalu unduh ke perangkat. Tampilan menyesuaikan layar desktop dan HP serta mendukung tema terang dan gelap.
+DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa perlu mendaftar. Pilih alat, masukkan file, atur hasilnya, lalu unduh ke perangkat. Tampilan menyesuaikan layar desktop dan HP serta mendukung tema terang dan gelap.
 
 [Desain desktop](mockups/desktop/01-beranda.png) · [Desain HP](mockups/mobile/01-beranda.png) · [Dokumen kebutuhan produk](PRD.md)
 
@@ -15,12 +15,12 @@ DhoPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 | PDF ke Gambar | Simpan halaman pilihan sebagai JPG atau PNG dengan resolusi yang bisa diatur. |
 | Tanda Tangan | Gambar tanda tangan, pilih warna tinta, lalu atur posisi dan ukurannya pada halaman PDF. |
 
-**Contoh pemilihan halaman** — Masukkan `1-3,5` di **Pisah PDF**. Mode **Ambil halaman** menghasilkan satu PDF berisi empat halaman. Mode **Pisah per rentang** menghasilkan dua PDF, masing-masing berisi halaman 1–3 dan halaman 5. Jika ada lebih dari satu file hasil, DhoPDF mengemasnya dalam ZIP.
+**Contoh pemilihan halaman** — Masukkan `1-3,5` di **Pisah PDF**. Mode **Ambil halaman** menghasilkan satu PDF berisi empat halaman. Mode **Pisah per rentang** menghasilkan dua PDF, masing-masing berisi halaman 1–3 dan halaman 5. Jika ada lebih dari satu file hasil, DotPDF mengemasnya dalam ZIP.
 
 ## Privasi dan batasan
 
-- DhoPDF memproses dokumen dan tanda tangan di perangkat. Unduh hasil sebelum memuat ulang atau menutup tab karena sesi kerja tidak disimpan. Preferensi tema tersimpan di browser.
-- **Kompresi mengubah halaman menjadi gambar.** Teks tidak lagi bisa dicari atau disalin, dan tautan serta formulir kehilangan fungsinya. Jika ukuran tidak berkurang, DhoPDF menawarkan file asli.
+- DotPDF memproses dokumen dan tanda tangan di perangkat. Unduh hasil sebelum memuat ulang atau menutup tab karena sesi kerja tidak disimpan. Preferensi tema tersimpan di browser.
+- **Kompresi mengubah halaman menjadi gambar.** Teks tidak lagi bisa dicari atau disalin, dan tautan serta formulir kehilangan fungsinya. Jika ukuran tidak berkurang, DotPDF menawarkan file asli.
 - Tanda tangan yang ditambahkan bersifat visual dan tidak menyertakan sertifikat digital.
 - PDF yang memerlukan kata sandi belum didukung. Ukuran dokumen yang dapat diproses bergantung pada memori perangkat.
 
@@ -56,5 +56,5 @@ Antarmuka menggunakan React, TypeScript, dan Vite. Ikon memadukan Lucide React d
 | [Editor.tsx](src/Editor.tsx) | Pemilihan file, pengaturan alat, pratinjau, dan unduhan. |
 | [Sign.tsx](src/Sign.tsx) | Menggambar dan menempatkan tanda tangan dengan Signature Pad. |
 | [pdf.ts](src/pdf.ts) | Membaca halaman dengan PDF.js, menyusun PDF dengan pdf-lib, mengolah gambar dengan Canvas, dan membuat arsip dengan JSZip. |
-| [Art.tsx](src/Art.tsx) | Ilustrasi dan ikon khusus DhoPDF. |
+| [Art.tsx](src/Art.tsx) | Ilustrasi dan ikon khusus DotPDF. |
 | [index.css](src/index.css) dan [App.css](src/App.css) | Tema, tata letak responsif, dan animasi interaksi. |

@@ -1,15 +1,15 @@
-# DhoPDF — Dokumen Kebutuhan Produk (PRD)
+# DotPDF — Dokumen Kebutuhan Produk (PRD)
 
 **Versi 0.1 · Draf untuk ditinjau sebelum implementasi**  
 **Alamat tujuan** [pdf.haloridho.my.id](https://pdf.haloridho.my.id) · **Platform** Web desktop dan seluler
 
 ## 1. Keputusan produk
 
-DhoPDF membantu pengguna menyelesaikan satu pekerjaan PDF dari browser, memeriksa hasilnya, lalu menyimpannya ke perangkat. Pengguna tidak perlu membuat akun atau mengirim dokumen ke server.
+DotPDF membantu pengguna menyelesaikan satu pekerjaan PDF dari browser, memeriksa hasilnya, lalu menyimpannya ke perangkat. Pengguna tidak perlu membuat akun atau mengirim dokumen ke server.
 
 | Status | Ruang lingkup |
 | --- | --- |
-| Disepakati | Enam alat, pemrosesan sepenuhnya di perangkat, identitas DhoPDF sendiri, konsep Swiss Minimalist dan Monochrome Industrial, serta tata letak responsif sesuai mockup pilihan. |
+| Disepakati | Enam alat, pemrosesan sepenuhnya di perangkat, identitas DotPDF sendiri, konsep Swiss Minimalist dan Monochrome Industrial, serta tata letak responsif sesuai mockup pilihan. |
 | Target rilis pertama | Gratis tanpa kuota harian atau watermark tambahan, tanpa login, bahasa Indonesia sebagai bahasa awal, dan biaya operasional tambahan Rp0 di luar perpanjangan domain. Kapasitas perangkat tetap membatasi ukuran pekerjaan. |
 | Usulan untuk ditinjau | Perilaku rinci dan kriteria penerimaan di bawah, pilihan pustaka, batas kompresi, serta prioritas fitur setelah rilis pertama. |
 
@@ -97,7 +97,7 @@ Semua skenario wajib di bagian 7 lulus pada desktop dan HP. Pengujian jaringan m
 
 ## 4. Desain dan interaksi
 
-Gunakan identitas DhoPDF yang mandiri. Pertahankan wordmark hitam bertitik merah, ilustrasi dokumen bergaya halftone, pola titik halus, garis tepi tipis, dan tipografi tegas. Pakai warna merah untuk aksi utama dan aksen. Padukan warna dengan teks atau ikon agar status tetap jelas.
+Gunakan identitas DotPDF yang mandiri. Pertahankan wordmark hitam bertitik merah, ilustrasi dokumen bergaya halftone, pola titik halus, garis tepi tipis, dan tipografi tegas. Pakai warna merah untuk aksi utama dan aksen. Padukan warna dengan teks atau ikon agar status tetap jelas.
 
 | Elemen | Desktop | HP |
 | --- | --- | --- |
