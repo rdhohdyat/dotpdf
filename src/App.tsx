@@ -26,14 +26,14 @@ const tools = [
     "Gabung PDF",
     "Satukan beberapa PDF jadi satu file.",
     "Satukan file PDF.",
-    "Satukan beberapa file PDF sesuai urutan yang kamu pilih.",
+    "Satukan PDF dan gambar sesuai urutan yang kamu pilih.",
   ],
   [
     "pisah-pdf",
     "Pisah PDF",
     "Pisahkan halaman pilihan dari PDF.",
     "Pisahkan halaman.",
-    "Pilih halaman yang ingin kamu simpan sebagai PDF.",
+    "Pilih halaman dari PDF atau gambar untuk disimpan sebagai PDF.",
   ],
   [
     "kompres-pdf",
