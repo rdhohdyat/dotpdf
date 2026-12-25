@@ -14,6 +14,7 @@ export type Source = {
   rotation: number;
   dimensions?: import("./imageLayout").Dimensions;
 };
+export type PageRef = { source: Source; page: number };
 export type Ink = {
   url: string;
   aspect: number;
@@ -48,6 +49,15 @@ export async function render(pdf: PDFDocumentProxy, n: number, width: number) {
   await page.render({ canvasContext: c.getContext("2d")!, viewport }).promise;
   return c;
 }
+async function open(file: File) {
+  return getDocument({
+    data: await file.arrayBuffer(),
+    isEvalSupported: false,
+    // Needed for Chinese, Japanese and Korean fonts that are not embedded.
+    cMapUrl: new URL(import.meta.env.BASE_URL + "cmaps/", location.origin).href,
+    cMapPacked: true,
+  });
+}
 export async function read(file: File, image: boolean): Promise<Source> {
   if (image) {
     if (!imageTypes.includes(file.type)) throw Error();
@@ -64,13 +74,7 @@ export async function read(file: File, image: boolean): Promise<Source> {
       thumb: URL.createObjectURL(file),
     };
   }
-  const task = getDocument({
-    data: await file.arrayBuffer(),
-    isEvalSupported: false,
-    // Needed for Chinese, Japanese and Korean fonts that are not embedded.
-    cMapUrl: new URL(import.meta.env.BASE_URL + "cmaps/", location.origin).href,
-    cMapPacked: true,
-  });
+  const task = await open(file);
   try {
     const pdf = await task.promise;
     return {
@@ -90,7 +94,48 @@ export async function isEncrypted(pdf: PDFDocumentProxy) {
   const { info } = await pdf.getMetadata();
   return !!(info as { EncryptFilterName?: string | null }).EncryptFilterName;
 }
+// Some tools close a PDF after reading it. Reopen it only when its pages are shown.
+const reopened = new WeakMap<Source, ReturnType<typeof open>>();
+const thumbs = new WeakMap<Source, Map<number, string>>();
+const waiting: (() => void)[] = [];
+let rendering = 0;
+
+export async function pageThumb(
+  source: Source,
+  page: number,
+  signal: AbortSignal,
+) {
+  if (page === 1) return source.thumb;
+  const cache = thumbs.get(source) ?? new Map<number, string>();
+  thumbs.set(source, cache);
+  // Render two pages at a time. A finished render hands its slot to the next one.
+  if (rendering >= 2) await new Promise<void>((next) => waiting.push(next));
+  else rendering++;
+  try {
+    signal.throwIfAborted();
+    let url = cache.get(page);
+    if (!url) {
+      let pdf = source.pdf;
+      if (!pdf) {
+        const task = reopened.get(source) ?? open(source.file);
+        reopened.set(source, task);
+        pdf = await (await task).promise;
+      }
+      const canvas = await render(pdf, page, 300);
+      url = canvas.toDataURL("image/jpeg", 0.85);
+      canvas.width = canvas.height = 0;
+      cache.set(page, url);
+    }
+    return url;
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else rendering--;
+  }
+}
 export function release(s: Source) {
+  void reopened.get(s)?.then((task) => task.destroy());
+  reopened.delete(s);
   if (s.pdf) void s.pdf.destroy();
   else URL.revokeObjectURL(s.thumb);
 }

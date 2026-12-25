@@ -8,8 +8,8 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 
 | Alat | Yang bisa dilakukan |
 | --- | --- |
-| Gabung PDF | Urutkan dua PDF atau gambar atau lebih, lalu simpan sebagai satu dokumen. |
-| Pisah PDF | Ambil halaman pilihan, pisahkan per rentang, atau buat satu PDF per halaman. PDF atau gambar yang ditambahkan menjadi halaman berikutnya. |
+| Gabung PDF | Urutkan dua PDF atau gambar atau lebih per file atau per halaman, lalu simpan sebagai satu dokumen. |
+| Pisah PDF | Ambil halaman pilihan, pisahkan per rentang, atau buat satu PDF per halaman. PDF atau gambar yang ditambahkan menjadi halaman berikutnya. Seret halaman untuk mengubah urutannya. |
 | Kompres PDF | Perkecil ukuran PDF dengan pilihan Ringan, Seimbang, atau Maksimal. |
 | Gambar ke PDF | Susun JPG, PNG, atau WebP menjadi satu PDF. Putar gambar, atur kertas dan margin, lalu ketuk gambar untuk memeriksa pratinjau setiap halaman. |
 | PDF ke Gambar | Pilih halaman, atur resolusi dan kualitas JPG, lalu unduh satu JPG atau PNG maupun beberapa gambar dalam ZIP. |
@@ -49,6 +49,7 @@ Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://
 | `npm run test:qa` | Uji alur lengkap enam alat, navigasi, dan privasi di Chrome lokal. |
 | `npm run test:compatibility` | Uji gambar berprofil warna ICC, PDF yang dilindungi dari perubahan, dan font CJK yang tidak tertanam. |
 | `npm run test:mixed` | Uji penambahan gambar di Gabung PDF dan Pisah PDF. |
+| `npm run test:sort` | Uji pengurutan halaman dengan mouse, sentuhan, dan keyboard. |
 | `npm run test:sign` | Uji gambar, sentuhan, zoom, penempatan dan pembatalan di Chrome lokal. Jika `pdftoppm` dari Poppler tersedia di PATH, tes juga membandingkan posisi hasil dengan pratinjau. |
 | `npm run test:pdf-to-images` | Uji dimensi, rotasi, kualitas JPG, isi ZIP dan pembatalan ekspor di Chrome lokal. |
 | `npm run test:images` | Buat build dan uji urutan gambar, orientasi foto, pratinjau, dan hasil PDF di Chrome lokal. |
@@ -68,6 +69,7 @@ Antarmuka menggunakan React, TypeScript, dan Vite. Ikon memadukan Lucide React d
 | [App.tsx](src/App.tsx) | Beranda, navigasi, tema, dan dialog informasi. |
 | [Editor.tsx](src/Editor.tsx) | Pemilihan file, pengaturan alat, pratinjau, dan unduhan. |
 | [Sign.tsx](src/Sign.tsx) | Menggambar dan menempatkan tanda tangan dengan Signature Pad. |
+| [PageSorter.tsx](src/PageSorter.tsx) | Pengurutan halaman dengan seret, sentuhan, dan tombol di Gabung PDF dan Pisah PDF. |
 | [PagePicker.tsx](src/PagePicker.tsx) dan [split.worker.ts](src/split.worker.ts) | Pemilihan halaman lewat pratinjau serta pembuatan PDF dan ZIP di Web Worker. |
 | [imageLayout.ts](src/imageLayout.ts) dan [images.worker.ts](src/images.worker.ts) | Tata letak halaman untuk pratinjau dan ekspor gambar ke PDF. |
 | [compress.worker.ts](src/compress.worker.ts) | Memadatkan struktur PDF dan mengoptimalkan gambar di perangkat. |

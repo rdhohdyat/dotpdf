@@ -87,7 +87,7 @@ for (const width of [1440, 360])
     await add(p, [sample]);
     await p.waitForFunction(
       () =>
-        Array.from(document.querySelectorAll(".page-grid img")).filter(
+        Array.from(document.querySelectorAll(".sort-grid img")).filter(
           (img) => img.naturalWidth > 0,
         ).length === 6,
     );
@@ -117,7 +117,7 @@ for (const width of [1440, 360])
     await checkPdf(await zip.file("Pilihan-2.pdf").async("uint8array"), [5]);
     await p.getByText("Edit lagi").click();
     await p.locator("select").selectOption("each");
-    assert.equal(await p.locator(".page-grid button:disabled").count(), 6);
+    assert.equal(await p.locator(".page-pick[aria-disabled=true]").count(), 6);
     const all = await JSZip.loadAsync(await download(p, "Pilihan.zip"));
     assert.equal(Object.keys(all.files).length, 6);
     for (let i = 1; i <= 6; i++)
@@ -147,7 +147,7 @@ test("Invalid ranges and empty names block processing", async (t) => {
   await p.locator(".pdf-name input").fill("Urutan");
   await checkPdf(await download(p, "Urutan.pdf"), [5, 1, 2]);
 });
-test("Touch selection across batches, cancel and retry", async (t) => {
+test("Touch selection in a long document, cancel and retry", async (t) => {
   const p = await open(t, 390);
   await add(p, [await fixture("Buku", 9, 1)]);
   await p.getByText("Kosongkan").tap();
@@ -156,7 +156,6 @@ test("Touch selection across batches, cancel and retry", async (t) => {
   await pick(2);
   await pick(3);
   await pick(2);
-  await p.getByLabel("Berikutnya").tap();
   await pick(8);
   const field = p.getByPlaceholder("1-3,5");
   assert.equal(await field.inputValue(), "3,8");
