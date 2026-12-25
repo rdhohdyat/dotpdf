@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { render, type Source } from "./pdf";
-import { describe, togglePage, type Mode } from "./split";
+import { describe, togglePage } from "./split";
 import { imageSize } from "./pdfToImages";
 import "./Split.css";
 
@@ -64,19 +64,16 @@ const batchSize = 6;
 export function PagePicker({
   source,
   groups,
-  mode,
   scale,
   change,
 }: {
   source: Source;
   groups: number[][];
-  mode: Mode;
-  scale?: number;
+  scale: number;
   change: (text: string) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const end = Math.min(offset + batchSize, source.count);
-  const all = mode === "each";
   const selected = new Set(groups.flat());
   return (
     <section className="page-picker" aria-label="Pilih halaman">
@@ -84,18 +81,12 @@ export function PagePicker({
         <strong>
           {selected.size} dari {source.count} halaman
         </strong>
-        {!all && (
-          <>
-            <button
-              onClick={() =>
-                change(source.count === 1 ? "1" : "1-" + source.count)
-              }
-            >
-              Pilih semua
-            </button>
-            <button onClick={() => change("")}>Kosongkan</button>
-          </>
-        )}
+        <button
+          onClick={() => change(source.count === 1 ? "1" : "1-" + source.count)}
+        >
+          Pilih semua
+        </button>
+        <button onClick={() => change("")}>Kosongkan</button>
       </div>
       <div className="page-grid">
         {Array.from({ length: end - offset }, (_, i) => {
@@ -105,9 +96,8 @@ export function PagePicker({
             <button
               key={page}
               aria-label={"Halaman " + page}
-              aria-describedby={scale ? "size-" + page : undefined}
+              aria-describedby={"size-" + page}
               aria-pressed={checked}
-              disabled={all}
               onClick={() => change(togglePage(groups, page))}
             >
               <span className="page-preview">
@@ -117,9 +107,7 @@ export function PagePicker({
                 Halaman {page}
                 {checked && <Check size={17} />}
               </span>
-              {scale && (
-                <Dimensions source={source} page={page} scale={scale} />
-              )}
+              <Dimensions source={source} page={page} scale={scale} />
             </button>
           );
         })}

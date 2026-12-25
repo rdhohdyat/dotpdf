@@ -50,7 +50,21 @@ export function describe(pages: number[]) {
   }
   return parts.join(",");
 }
-export function togglePage(groups: number[][], page: number) {
+export function togglePage(
+  groups: number[][],
+  page: number,
+  // One result follows the order on screen, not the order of the clicks.
+  sorted = false,
+) {
+  if (sorted) {
+    const pages = groups.flat();
+    return describe(
+      (pages.includes(page)
+        ? pages.filter((n) => n !== page)
+        : [...pages, page]
+      ).sort((a, b) => a - b),
+    );
+  }
   if (!groups.some((g) => g.includes(page)))
     return [...groups.map(describe), String(page)].join(",");
   return groups

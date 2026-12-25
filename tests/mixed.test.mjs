@@ -102,7 +102,7 @@ const sizes = async (bytes) =>
   (await PDFDocument.load(bytes))
     .getPages()
     .map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]);
-const pages = (p) => p.locator(".page-picker .pick-tools strong").innerText();
+const pages = (p) => p.locator(".page-sorter .pick-tools strong").innerText();
 const range = (p) => p.getByPlaceholder("1-3,5");
 
 for (const width of [1280, 360])

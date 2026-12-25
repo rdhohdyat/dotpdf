@@ -1,24 +1,24 @@
-import { PDFDocument } from "pdf-lib";
-import type { MergeInput, MergeMessage } from "./merge";
+import { PDFDocument, type PDFPage } from "pdf-lib";
+import type { MergeJob, MergeMessage } from "./merge";
 
 function send(message: MergeMessage) {
   self.postMessage(message);
 }
 
-self.onmessage = async ({ data }: MessageEvent<MergeInput[]>) => {
+self.onmessage = async ({ data: { files, order } }: MessageEvent<MergeJob>) => {
   try {
     const merged = await PDFDocument.create();
-    for (const [i, { file, count }] of data.entries()) {
+    const copied: PDFPage[][] = [];
+    for (const [i, { file, count }] of files.entries()) {
       send({
         progress:
-          "Menggabungkan file " + (i + 1) + " dari " + data.length + "…",
+          "Menggabungkan file " + (i + 1) + " dari " + files.length + "…",
       });
       try {
         const source = await PDFDocument.load(await file.arrayBuffer());
         if (source.getPageCount() !== count)
           throw new Error("Page count mismatch");
-        const pages = await merged.copyPages(source, source.getPageIndices());
-        for (const page of pages) merged.addPage(page);
+        copied.push(await merged.copyPages(source, source.getPageIndices()));
       } catch {
         send({
           error:
@@ -29,6 +29,10 @@ self.onmessage = async ({ data }: MessageEvent<MergeInput[]>) => {
       }
     }
     send({ progress: "Menyiapkan PDF hasil…" });
+    const pages = order
+      ? order.map(([file, page]) => copied[file][page - 1])
+      : copied.flat();
+    for (const page of pages) merged.addPage(page);
     const bytes = await merged.save();
     send({
       blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),

@@ -1,6 +1,9 @@
 import type { Source, Output } from "./pdf";
 
 export type MergeInput = Pick<Source, "file" | "count">;
+// Each entry is a file index and a page number that starts at 1.
+export type PageOrder = [file: number, page: number][];
+export type MergeJob = { files: MergeInput[]; order?: PageOrder };
 export type MergeMessage =
   { progress: string } | { error: string } | Pick<Output, "blob" | "count">;
 
@@ -17,6 +20,7 @@ export function merge(
   name: string,
   signal: AbortSignal,
   progress: (text: string) => void,
+  order?: PageOrder,
 ): Promise<Output> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
@@ -51,6 +55,9 @@ export function merge(
       if ("error" in data) reject(new Error(data.error));
       else resolve({ ...data, name: pdfName(name) + ".pdf" });
     };
-    worker.postMessage(items.map(({ file, count }) => ({ file, count })));
+    worker.postMessage({
+      files: items.map(({ file, count }) => ({ file, count })),
+      order,
+    } satisfies MergeJob);
   });
 }

@@ -15,8 +15,9 @@ import {
 } from "lucide-react";
 import { Stamp } from "./Art";
 import { merge, pdfName } from "./merge";
-import { parsePages, split, splitName } from "./split";
+import { describe, parsePages, split, splitName, togglePage } from "./split";
 import { PagePicker, GroupPreview } from "./PagePicker";
+import PageSorter from "./PageSorter";
 import { compress, type Level } from "./compress";
 import { CompressionOptions, SizeComparison } from "./Compression";
 import ImagePreview from "./ImagePreview";
@@ -31,6 +32,7 @@ import {
   release,
   type Ink,
   type Output,
+  type PageRef,
   type Source,
   type Settings,
 } from "./pdf";
@@ -180,6 +182,12 @@ const defaultSettings: Settings = {
   scale: 2,
   quality: 75,
 };
+function pagesOf(source: Source): PageRef[] {
+  return Array.from({ length: source.count }, (_, i) => ({
+    source,
+    page: i + 1,
+  }));
+}
 export default function Editor({
   id,
   title,
@@ -203,6 +211,9 @@ export default function Editor({
     [ink, change] = useState<Ink[]>([]);
   const [level, choose] = useState<Level>("balanced");
   const [opt, update] = useState<Settings>(defaultSettings);
+  // Set only when pages no longer follow the order of the files.
+  const [order, arrange] = useState<PageRef[] | null>(null);
+  const [byPage, showPages] = useState(false);
   const picker = useRef<HTMLInputElement>(null),
     session = useRef(new Set<Source>()),
     drag = useRef(-1),
@@ -224,6 +235,7 @@ export default function Editor({
     selection = choosingPages ? parsePages(input, total, opt.mode) : null,
     groups = selection?.groups ?? [],
     pageCount = groups[0]?.length ?? 0;
+  const pages = order ?? (mixed ? items.flatMap(pagesOf) : []);
   const [target, highlight] = useState(-1);
   useEffect(() => {
     const pool = session.current;
@@ -243,7 +255,32 @@ export default function Editor({
       rename("");
       choose("balanced");
       result(undefined);
+      arrange(null);
+      showPages(false);
     }
+  }
+  function sortPages(next: PageRef[]) {
+    const original = items.flatMap(pagesOf);
+    arrange(
+      next.every(
+        (p, i) =>
+          p.source === original[i].source && p.page === original[i].page,
+      )
+        ? null
+        : next,
+    );
+    if (splitting && opt.mode === "select" && groups.length) {
+      // Keep the same pages selected. The result follows their new order.
+      const chosen = new Set(groups[0].map((n) => pages[n - 1].page));
+      range(
+        describe(next.flatMap((p, i) => (chosen.has(p.page) ? [i + 1] : []))),
+      );
+    }
+  }
+  function movePage(from: number, to: number) {
+    const next = pages.slice();
+    next.splice(to, 0, ...next.splice(from, 1));
+    sortPages(next);
   }
   async function load(files: FileList | null) {
     if (!files?.length || busy) return;
@@ -313,6 +350,7 @@ export default function Editor({
     }
     if (abort.signal.aborted) return;
     let list = [...items, ...added];
+    if (merging && order) arrange([...order, ...added.flatMap(pagesOf)]);
     if (splitting && added.length && list.length > 1) {
       // Pages are picked from one document, so append the new files to it.
       try {
@@ -327,6 +365,11 @@ export default function Editor({
         }
         if (first) {
           const last = count === total + 1 ? count : total + 1 + "-" + count;
+          if (order)
+            arrange([
+              ...order.map(({ page }) => ({ source: joined, page })),
+              ...pagesOf(joined).slice(total),
+            ]);
           range(
             pageCount === total && opt.mode === "select" && groups.length === 1
               ? "1-" + count
@@ -377,6 +420,7 @@ export default function Editor({
     const next = items.slice();
     next.splice(to, 0, ...next.splice(from, 1));
     set(next);
+    arrange(null);
   }
   async function run() {
     const abort = new AbortController();
@@ -391,11 +435,23 @@ export default function Editor({
         output = await compress(first, name, level, abort.signal, wait);
       else if (splitting)
         output = await split(
-          { file: first.file, total, groups, name: splitName(name) },
+          {
+            file: first.file,
+            total,
+            groups: groups.map((g) => g.map((n) => pages[n - 1].page)),
+            name: splitName(name),
+          },
           abort.signal,
           wait,
         );
-      else if (merging) output = await merge(items, name, abort.signal, wait);
+      else if (merging)
+        output = await merge(
+          items,
+          name,
+          abort.signal,
+          wait,
+          order?.map((p) => [items.indexOf(p.source), p.page]),
+        );
       else if (exporting)
         output = await pdfToImages(
           first.pdf!,
@@ -533,7 +589,9 @@ export default function Editor({
             : many
               ? image
                 ? "Seret gambar untuk mengatur urutan. Ketuk gambar untuk melihat pratinjau."
-                : "Seret file untuk mengubah urutan."
+                : byPage
+                  ? "Susun halaman dari semua file."
+                  : "Seret file untuk mengubah urutan."
               : first.file.name}
         </p>
       </div>
@@ -600,166 +658,219 @@ export default function Editor({
             }
           }}
         >
-          {choosingPages ? (
+          {splitting ? (
+            <PageSorter
+              sources={items}
+              pages={pages}
+              move={movePage}
+              reset={order ? () => sortPages(pagesOf(first)) : undefined}
+              selection={{
+                pages: new Set(groups.flat()),
+                locked: opt.mode === "each",
+                toggle: (n) =>
+                  range(togglePage(groups, n, opt.mode === "select")),
+                all: () => range(total === 1 ? "1" : "1-" + total),
+                none: () => range(""),
+              }}
+            />
+          ) : exporting ? (
             <PagePicker
-              scale={exporting ? opt.scale : undefined}
+              scale={opt.scale}
               source={first}
               groups={groups}
-              mode={opt.mode}
               change={range}
             />
           ) : sign ? (
             <Sign source={first} ink={ink} change={change} />
           ) : (
-            <div className={many ? "list" : "single"}>
-              {items.map((s, i) => (
-                <article
-                  key={i}
-                  aria-label={s.file.name}
-                  className={i === target ? "drop-target" : ""}
-                  draggable={many}
-                  onDragStart={(e) => {
-                    drag.current = i;
-                    e.dataTransfer.setData("text/plain", String(i));
-                    e.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragEnd={() => {
-                    drag.current = -1;
-                    highlight(-1);
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (drag.current >= 0) highlight(i);
-                  }}
-                  onDrop={(e) => {
-                    if (drag.current >= 0) {
-                      e.preventDefault();
-                      move(drag.current, i);
-                    }
-                  }}
-                >
-                  {many && (
-                    <div
-                      className="grip"
-                      onPointerDown={(e) => {
-                        if (e.pointerType === "mouse") return;
-                        const el = e.currentTarget;
-                        el.setPointerCapture(e.pointerId);
-                        el.onpointermove = (ev) => {
-                          const row = document
-                            .elementFromPoint(ev.clientX, ev.clientY)
-                            ?.closest("article");
-                          highlight(
-                            row
-                              ? Array.from(row.parentElement!.children).indexOf(
-                                  row,
-                                )
-                              : -1,
-                          );
-                        };
-                        el.onlostpointercapture = () => {
-                          highlight(-1);
-                          el.onpointermove = null;
-                          el.onpointerup = null;
-                        };
-                        el.onpointerup = (ev) => {
-                          const target = document
-                            .elementFromPoint(ev.clientX, ev.clientY)
-                            ?.closest("article");
-                          if (target)
-                            move(
-                              i,
-                              Array.from(
-                                target.parentElement!.children,
-                              ).indexOf(target),
-                            );
-                        };
-                      }}
-                    >
-                      <GripVertical />
-                      {String(i + 1).padStart(2, "0")}
-                    </div>
-                  )}
-                  {image ? (
-                    <ImagePreview source={s} settings={opt} index={i} />
-                  ) : (
-                    <div className="thumb">
-                      <img
-                        src={s.thumb}
-                        draggable={false}
-                        alt={"Halaman pertama " + s.file.name}
-                      />
-                    </div>
-                  )}
-                  <div className="details">
-                    <strong>{s.file.name}</strong>
-                    <p>
-                      {image ? (
-                        <>
-                          {s.rotation % 180
-                            ? s.dimensions?.height
-                            : s.dimensions?.width}{" "}
-                          ×{" "}
-                          {s.rotation % 180
-                            ? s.dimensions?.width
-                            : s.dimensions?.height}{" "}
-                          px
-                        </>
-                      ) : (
-                        s.count + " halaman"
-                      )}
+            <div>
+              {merging && (
+                <div className="arrange" role="group" aria-label="Urutkan">
+                  <button
+                    aria-pressed={!byPage}
+                    onClick={() => showPages(false)}
+                  >
+                    Per file
+                  </button>
+                  <button aria-pressed={byPage} onClick={() => showPages(true)}>
+                    Per halaman
+                  </button>
+                </div>
+              )}
+              {merging && byPage ? (
+                <PageSorter
+                  sources={items}
+                  pages={pages}
+                  move={movePage}
+                  reset={
+                    order ? () => sortPages(items.flatMap(pagesOf)) : undefined
+                  }
+                />
+              ) : (
+                <>
+                  {order && (
+                    <p className="hint">
+                      Halaman sudah diurutkan manual. Memindahkan file akan
+                      mengembalikan urutan halaman.
                     </p>
-                  </div>
-                  <div className="actions">
-                    {many && (
-                      <>
-                        <button
-                          aria-label="Majukan"
-                          disabled={!i}
-                          onClick={() => move(i, i - 1)}
-                        >
-                          <ChevronLeft />
-                        </button>
-                        <button
-                          aria-label="Mundurkan"
-                          disabled={i === items.length - 1}
-                          onClick={() => move(i, i + 1)}
-                        >
-                          <ChevronRight />
-                        </button>
-                      </>
-                    )}
-                    {image && (
-                      <button
-                        aria-label="Putar"
-                        onClick={() =>
-                          set(
-                            items.map((a) =>
-                              a === s
-                                ? { ...s, rotation: (s.rotation + 90) % 360 }
-                                : a,
-                            ),
-                          )
-                        }
+                  )}
+                  <div className={many ? "list" : "single"}>
+                    {items.map((s, i) => (
+                      <article
+                        key={i}
+                        aria-label={s.file.name}
+                        className={i === target ? "drop-target" : ""}
+                        draggable={many}
+                        onDragStart={(e) => {
+                          drag.current = i;
+                          e.dataTransfer.setData("text/plain", String(i));
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => {
+                          drag.current = -1;
+                          highlight(-1);
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (drag.current >= 0) highlight(i);
+                        }}
+                        onDrop={(e) => {
+                          if (drag.current >= 0) {
+                            e.preventDefault();
+                            move(drag.current, i);
+                          }
+                        }}
                       >
-                        <RotateCw />
-                      </button>
-                    )}
-                    <button
-                      aria-label="Hapus"
-                      onClick={() => {
-                        release(s);
-                        for (const a of session.current)
-                          if (a === s || (image && a.thumb === s.thumb))
-                            session.current.delete(a);
-                        replace(items.filter((a) => a !== s));
-                      }}
-                    >
-                      <Trash2 />
-                    </button>
+                        {many && (
+                          <div
+                            className="grip"
+                            onPointerDown={(e) => {
+                              if (e.pointerType === "mouse") return;
+                              const el = e.currentTarget;
+                              el.setPointerCapture(e.pointerId);
+                              el.onpointermove = (ev) => {
+                                const row = document
+                                  .elementFromPoint(ev.clientX, ev.clientY)
+                                  ?.closest("article");
+                                highlight(
+                                  row
+                                    ? Array.from(
+                                        row.parentElement!.children,
+                                      ).indexOf(row)
+                                    : -1,
+                                );
+                              };
+                              el.onlostpointercapture = () => {
+                                highlight(-1);
+                                el.onpointermove = null;
+                                el.onpointerup = null;
+                              };
+                              el.onpointerup = (ev) => {
+                                const target = document
+                                  .elementFromPoint(ev.clientX, ev.clientY)
+                                  ?.closest("article");
+                                if (target)
+                                  move(
+                                    i,
+                                    Array.from(
+                                      target.parentElement!.children,
+                                    ).indexOf(target),
+                                  );
+                              };
+                            }}
+                          >
+                            <GripVertical />
+                            {String(i + 1).padStart(2, "0")}
+                          </div>
+                        )}
+                        {image ? (
+                          <ImagePreview source={s} settings={opt} index={i} />
+                        ) : (
+                          <div className="thumb">
+                            <img
+                              src={s.thumb}
+                              draggable={false}
+                              alt={"Halaman pertama " + s.file.name}
+                            />
+                          </div>
+                        )}
+                        <div className="details">
+                          <strong>{s.file.name}</strong>
+                          <p>
+                            {image ? (
+                              <>
+                                {s.rotation % 180
+                                  ? s.dimensions?.height
+                                  : s.dimensions?.width}{" "}
+                                ×{" "}
+                                {s.rotation % 180
+                                  ? s.dimensions?.width
+                                  : s.dimensions?.height}{" "}
+                                px
+                              </>
+                            ) : (
+                              s.count + " halaman"
+                            )}
+                          </p>
+                        </div>
+                        <div className="actions">
+                          {many && (
+                            <>
+                              <button
+                                aria-label="Majukan"
+                                disabled={!i}
+                                onClick={() => move(i, i - 1)}
+                              >
+                                <ChevronLeft />
+                              </button>
+                              <button
+                                aria-label="Mundurkan"
+                                disabled={i === items.length - 1}
+                                onClick={() => move(i, i + 1)}
+                              >
+                                <ChevronRight />
+                              </button>
+                            </>
+                          )}
+                          {image && (
+                            <button
+                              aria-label="Putar"
+                              onClick={() =>
+                                set(
+                                  items.map((a) =>
+                                    a === s
+                                      ? {
+                                          ...s,
+                                          rotation: (s.rotation + 90) % 360,
+                                        }
+                                      : a,
+                                  ),
+                                )
+                              }
+                            >
+                              <RotateCw />
+                            </button>
+                          )}
+                          <button
+                            aria-label="Hapus"
+                            onClick={() => {
+                              release(s);
+                              for (const a of session.current)
+                                if (a === s || (image && a.thumb === s.thumb))
+                                  session.current.delete(a);
+                              if (order)
+                                arrange(order.filter((p) => p.source !== s));
+                              replace(items.filter((a) => a !== s));
+                            }}
+                          >
+                            <Trash2 />
+                          </button>
+                        </div>
+                      </article>
+                    ))}
                   </div>
-                </article>
-              ))}
+                </>
+              )}
             </div>
           )}
           <aside>
