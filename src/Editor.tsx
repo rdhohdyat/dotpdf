@@ -25,6 +25,7 @@ import { pdfToImages, imageName } from "./pdfToImages";
 import { signPdf } from "./signPdf";
 import Sign from "./Sign";
 import {
+  isEncrypted,
   read,
   release,
   type Ink,
@@ -272,6 +273,14 @@ export default function Editor({
           continue;
         }
         const item = await read(file, image);
+        if (item.pdf && !exporting && (await isEncrypted(item.pdf))) {
+          release(item);
+          rejected.push(
+            file.name +
+              " dilindungi dari perubahan. Gunakan salinan tanpa proteksi.",
+          );
+          continue;
+        }
         if (merging || compressing) {
           // Only the thumbnail and page count are needed until export.
           release(item);

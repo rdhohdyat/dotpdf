@@ -5,6 +5,7 @@ import {
   PDFName,
   PDFNumber,
   PDFDict,
+  PDFArray,
 } from "pdf-lib";
 import type { CompressionJob, CompressionMessage } from "./compress";
 
@@ -42,6 +43,20 @@ async function samples(stream: PDFRawStream, size: number) {
   return offset === size ? bytes : null;
 }
 
+// Return the number of color channels for spaces whose samples can be kept as is.
+function channels(color: unknown) {
+  if (color === key("DeviceRGB")) return 3;
+  if (color === key("DeviceGray")) return 1;
+  if (!(color instanceof PDFArray) || color.lookup(0) !== key("ICCBased"))
+    return;
+  const profile = color.lookup(1);
+  if (!(profile instanceof PDFRawStream)) return;
+  const count = profile.dict.lookup(key("N"));
+  if (!(count instanceof PDFNumber)) return;
+  const n = count.asNumber();
+  return n === 1 || n === 3 ? n : undefined;
+}
+
 async function decodeImage(
   stream: PDFRawStream,
   width: number,
@@ -53,7 +68,11 @@ async function decodeImage(
     const blob = new Blob([new Uint8Array(stream.getContents())], {
       type: "image/jpeg",
     });
-    return createImageBitmap(blob, { imageOrientation: "none" });
+    // The PDF color space applies, so ignore any profile inside the JPEG.
+    return createImageBitmap(blob, {
+      imageOrientation: "none",
+      colorSpaceConversion: "none",
+    });
   }
   if (filter && filter !== key("FlateDecode")) return null;
   const pixels = await samples(stream, width * height * (gray ? 1 : 3));
@@ -75,7 +94,8 @@ async function optimizeImage(
 ) {
   const { dict } = stream;
   const color = dict.lookup(key("ColorSpace"));
-  if (color !== key("DeviceRGB") && color !== key("DeviceGray")) return;
+  const components = channels(color);
+  if (!components) return;
   // Preserve transparency, custom decoding, indexed colors and other nonstandard images.
   if (
     [
@@ -101,12 +121,7 @@ async function optimizeImage(
     stream.getContentsSize() < 8192
   )
     return;
-  const bitmap = await decodeImage(
-    stream,
-    width,
-    height,
-    color === key("DeviceGray"),
-  );
+  const bitmap = await decodeImage(stream, width, height, components === 1);
   if (!bitmap) return;
   try {
     if (bitmap.width !== width || bitmap.height !== height) return;
@@ -125,7 +140,8 @@ async function optimizeImage(
       return;
     const updated = dict.clone();
     updated.set(key("Filter"), key("DCTDecode"));
-    updated.set(key("ColorSpace"), key("DeviceRGB"));
+    // Canvas always writes three channels. Keep an RGB profile with its samples.
+    if (components === 1) updated.set(key("ColorSpace"), key("DeviceRGB"));
     updated.set(key("Width"), PDFNumber.of(targetWidth));
     updated.set(key("Height"), PDFNumber.of(targetHeight));
     return PDFRawStream.of(updated, new Uint8Array(await jpg.arrayBuffer()));
