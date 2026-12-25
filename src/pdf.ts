@@ -139,4 +139,12 @@ export function release(s: Source) {
   if (s.pdf) void s.pdf.destroy();
   else URL.revokeObjectURL(s.thumb);
 }
-export type Output = { blob: Blob; name: string; count: number };
+export type Output = {
+  blob: Blob;
+  name: string;
+  count: number;
+  // Names inside the archive when the result is a ZIP.
+  files?: string[];
+  // Why compression kept the original file.
+  note?: string;
+};

@@ -15,12 +15,14 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 | PDF ke Gambar | Pilih halaman, atur resolusi dan kualitas JPG, lalu unduh satu JPG atau PNG maupun beberapa gambar dalam ZIP. |
 | Tanda Tangan | Gambar dengan tinta hitam, biru, atau merah, atau pilih PNG/JPG. Geser dan ubah ukuran tanda tangan, lalu salin ke halaman lain bila perlu. |
 
+**Lanjut ke alat lain** — Setelah selesai, pilih alat di bagian **Lanjutkan ke** untuk memakai hasilnya tanpa mengunduh dulu. Misalnya, gabungkan PDF lalu langsung kompres. Dari ZIP, pilih salah satu PDF atau gabungkan semuanya.
+
 **Contoh pemilihan halaman** — Masukkan `1-3,5` di **Pisah PDF**. Mode **Ambil halaman** menghasilkan satu PDF berisi empat halaman. Mode **Pisah per rentang** menghasilkan dua PDF, masing-masing berisi halaman 1–3 dan halaman 5. Jika ada lebih dari satu file hasil, DotPDF mengemasnya dalam ZIP.
 
 ## Privasi dan batasan
 
 - DotPDF memproses dokumen dan tanda tangan di perangkat. Unduh hasil sebelum memuat ulang atau menutup tab karena sesi kerja tidak disimpan. Preferensi tema tersimpan di browser.
-- **Kompres PDF** mempertahankan teks yang sudah bisa dicari. Mode Ringan memadatkan struktur tanpa menurunkan kualitas gambar. Seimbang dan Maksimal juga memperkecil gambar yang didukung. Gambar dengan transparansi, filter khusus, atau lebih dari 16 megapiksel dilewati saat pengodean ulang. Jika hasil tidak lebih kecil, DotPDF menawarkan file asli. Dokumen dengan tanda tangan digital yang terdeteksi tidak diproses agar tanda tangan tidak rusak.
+- **Kompres PDF** mempertahankan teks yang sudah bisa dicari. Mode Ringan memadatkan struktur tanpa menurunkan kualitas gambar. Seimbang dan Maksimal juga memperkecil gambar yang didukung. Gambar transparan, berpalet, dan beresolusi besar ikut diperkecil. Gambar CMYK, hitam-putih 1-bit, JPEG 2000, JBIG2, CCITT, atau di atas 40 megapiksel (64 megapiksel untuk JPEG) dilewati. Jika hasil tidak lebih kecil, DotPDF menawarkan file asli dan menjelaskan alasannya. Dokumen dengan tanda tangan digital yang terdeteksi tidak diproses agar tanda tangan tidak rusak.
 - **PDF ke Gambar** menggunakan resolusi 72, 144, atau 216 dpi saat merender halaman. Periksa ukuran piksel di bawah pratinjau. Gambar dibatasi hingga 16 megapiksel dan 8.192 piksel per sisi. Jika memilih halaman `2,4` dalam format PNG, ZIP berisi `halaman-002.png` dan `halaman-004.png`.
 - **Gabung PDF** dan **Pisah PDF** menerima JPG, PNG, dan WebP. Setiap gambar otomatis menjadi satu halaman A4 dengan margin kecil. Gunakan **Gambar ke PDF** untuk mengatur kertas, margin, atau rotasi.
 - **Gambar ke PDF** mengikuti orientasi foto dan menggunakan latar putih untuk area transparan. Pilih A4 untuk ukuran cetak atau Sesuai gambar untuk mengikuti dimensi gambar. Gambar besar diperkecil secara proporsional hingga maksimal 16 megapiksel dan 8.192 piksel per sisi saat konversi.
@@ -48,6 +50,7 @@ Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://
 | `npm test` | Buat build dan jalankan semua tes di Chrome lokal. |
 | `npm run test:qa` | Uji alur lengkap enam alat, navigasi, dan privasi di Chrome lokal. |
 | `npm run test:compatibility` | Uji gambar berprofil warna ICC, PDF yang dilindungi dari perubahan, dan font CJK yang tidak tertanam. |
+| `npm run test:continue` | Uji hasil yang dilanjutkan ke alat berikutnya. |
 | `npm run test:mixed` | Uji penambahan gambar di Gabung PDF dan Pisah PDF. |
 | `npm run test:sort` | Uji pengurutan halaman dengan mouse, sentuhan, dan keyboard. |
 | `npm run test:sign` | Uji gambar, sentuhan, zoom, penempatan dan pembatalan di Chrome lokal. Jika `pdftoppm` dari Poppler tersedia di PATH, tes juga membandingkan posisi hasil dengan pratinjau. |
@@ -69,10 +72,12 @@ Antarmuka menggunakan React, TypeScript, dan Vite. Ikon memadukan Lucide React d
 | [App.tsx](src/App.tsx) | Beranda, navigasi, tema, dan dialog informasi. |
 | [Editor.tsx](src/Editor.tsx) | Pemilihan file, pengaturan alat, pratinjau, dan unduhan. |
 | [Sign.tsx](src/Sign.tsx) | Menggambar dan menempatkan tanda tangan dengan Signature Pad. |
+| [Continue.tsx](src/Continue.tsx) | Pilihan alat berikutnya di halaman hasil. |
 | [PageSorter.tsx](src/PageSorter.tsx) | Pengurutan halaman dengan seret, sentuhan, dan tombol di Gabung PDF dan Pisah PDF. |
 | [PagePicker.tsx](src/PagePicker.tsx) dan [split.worker.ts](src/split.worker.ts) | Pemilihan halaman lewat pratinjau serta pembuatan PDF dan ZIP di Web Worker. |
 | [imageLayout.ts](src/imageLayout.ts) dan [images.worker.ts](src/images.worker.ts) | Tata letak halaman untuk pratinjau dan ekspor gambar ke PDF. |
 | [compress.worker.ts](src/compress.worker.ts) | Memadatkan struktur PDF dan mengoptimalkan gambar di perangkat. |
+| [pdfImage.ts](src/pdfImage.ts) | Membaca gambar di dalam PDF, termasuk palet, prediktor, dan transparansi. |
 | [merge.worker.ts](src/merge.worker.ts) | Menggabungkan halaman di Web Worker agar pengguna bisa membatalkan proses. |
 | [pdf.ts](src/pdf.ts) | Membaca dan merender halaman dengan PDF.js. |
 | [signPdf.ts](src/signPdf.ts) dan [sign.worker.ts](src/sign.worker.ts) | Menghitung koordinat dan menempatkan tanda tangan dengan pdf-lib. |

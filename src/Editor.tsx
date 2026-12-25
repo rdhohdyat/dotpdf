@@ -1,4 +1,10 @@
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,6 +31,7 @@ import { imageAsPdf, imagesToPdf } from "./imagesToPdf";
 import { pdfToImages, imageName } from "./pdfToImages";
 import { signPdf } from "./signPdf";
 import Sign from "./Sign";
+import Continue from "./Continue";
 import {
   imageTypes,
   isEncrypted,
@@ -70,12 +77,14 @@ function Result({
   signed,
   compressed,
   downloaded,
+  children,
 }: {
   out: Output;
   original: Source;
   signed: boolean;
   compressed: boolean;
   downloaded: () => void;
+  children: ReactNode;
   edit: () => void;
   reset: () => void;
 }) {
@@ -116,6 +125,7 @@ function Result({
               ? "Tanda tangan sudah ditambahkan."
               : "File selesai diproses."}
       </p>
+      {out.note && <p className="result-note">{out.note}</p>}
       <div className="row summary">
         {zip ? (
           <Folder />
@@ -169,6 +179,7 @@ function Result({
           Proses file lain
         </button>
       </div>
+      {children}
       {privacy}
     </section>
   );
@@ -194,12 +205,18 @@ export default function Editor({
   desc,
   back,
   onDirty,
+  carried,
+  titles,
+  next,
 }: {
   id: number;
   title: string;
   desc: string;
   back: ReactNode;
   onDirty: (v: boolean) => void;
+  carried: File[];
+  titles: string[];
+  next: (id: number, files: File[]) => void;
 }) {
   const [items, set] = useState<Source[]>([]),
     [error, fail] = useState(""),
@@ -282,7 +299,7 @@ export default function Editor({
     next.splice(to, 0, ...next.splice(from, 1));
     sortPages(next);
   }
-  async function load(files: FileList | null) {
+  async function load(files: FileList | File[] | null) {
     if (!files?.length || busy) return;
     if (!adding && files.length > 1) {
       fail("Pilih satu PDF saja.");
@@ -413,6 +430,12 @@ export default function Editor({
     replace(list);
     wait("");
   }
+  const open = useEffectEvent(() => void load(carried));
+  useEffect(() => {
+    // Wait a tick so a remount can cancel this before any file is read.
+    const timer = setTimeout(open);
+    return () => clearTimeout(timer);
+  }, []);
   function move(from: number, to: number) {
     highlight(-1);
     drag.current = -1;
@@ -528,7 +551,9 @@ export default function Editor({
           fail("");
           replace([]);
         }}
-      />
+      >
+        <Continue id={id} out={out} titles={titles} next={next} />
+      </Result>
     );
   return (
     <section className="editor">

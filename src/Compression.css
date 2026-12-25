@@ -56,6 +56,10 @@
 .compression .hint {
   margin-top: 14px;
 }
+.result > .result-note {
+  margin-top: 8px;
+  font-size: 15px;
+}
 .size-comparison {
   margin: 0 0 22px;
   font-size: 15px;

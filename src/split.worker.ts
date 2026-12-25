@@ -38,6 +38,7 @@ self.onmessage = async ({
     send({
       name: name + ".zip",
       count: groups.length,
+      files: groups.map((_, i) => fileLabel(name, i, groups.length)),
       blob: await archive.generateAsync({ type: "blob" }),
     });
   } catch {
