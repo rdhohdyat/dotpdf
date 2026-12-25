@@ -1,3 +1,4 @@
+import { encodeBitmap } from "./raster";
 import { PDFDocument } from "pdf-lib";
 import { imageLayout, type Job, type Reply } from "./imageLayout";
 
@@ -28,43 +29,30 @@ self.onmessage = async ({ data: { images, settings } }: MessageEvent<Job>) => {
         8192 / Math.max(w, h),
         Math.sqrt(16000000 / (w * h)),
       );
-      const canvas = new OffscreenCanvas(
-        Math.max(1, Math.round(w * scale)),
-        Math.max(1, Math.round(h * scale)),
-      );
+      let blob: Blob;
       try {
-        const ctx = canvas.getContext("2d", { alpha: false });
-        if (!ctx) throw new Error();
-        ctx.fillStyle = "white";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.rotate((rotation * Math.PI) / 180);
-        ctx.imageSmoothingQuality = "high";
-        const width = sideways ? canvas.height : canvas.width,
-          height = sideways ? canvas.width : canvas.height;
-        ctx.drawImage(bitmap, -width / 2, -height / 2, width, height);
+        blob = await encodeBitmap({
+          bitmap,
+          width: Math.max(1, Math.round(w * scale)),
+          height: Math.max(1, Math.round(h * scale)),
+          rotation,
+          type: file.type === "image/png" ? "image/png" : "image/jpeg",
+          quality: 0.95,
+        });
       } finally {
         bitmap.close();
       }
-      const png = file.type === "image/png";
-      const blob = await canvas.convertToBlob({
-        type: png ? "image/png" : "image/jpeg",
-        quality: 0.95,
-      });
-      canvas.width = canvas.height = 1;
       const bytes = await blob.arrayBuffer();
       const pic =
         blob.type === "image/png"
           ? await doc.embedPng(bytes)
           : await doc.embedJpg(bytes);
-      doc
-        .addPage([pageWidth, pageHeight])
-        .drawImage(pic, {
-          width: drawWidth,
-          height: drawHeight,
-          x: (pageWidth - drawWidth) / 2,
-          y: (pageHeight - drawHeight) / 2,
-        });
+      doc.addPage([pageWidth, pageHeight]).drawImage(pic, {
+        width: drawWidth,
+        height: drawHeight,
+        x: (pageWidth - drawWidth) / 2,
+        y: (pageHeight - drawHeight) / 2,
+      });
       await doc.flush();
     }
     current = "";

@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:qa": "npm run build && node --test tests/qa.test.mjs",
     "test:sign": "npm run build && node --test tests/sign.test.mjs",
     "test:pdf-to-images": "npm run build && node --test tests/pdf-to-images.test.mjs",
     "test:images": "npm run build && node --test tests/images.test.mjs",

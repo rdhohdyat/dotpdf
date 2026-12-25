@@ -1,3 +1,4 @@
+import { encodeOnPage, type RasterRequest } from "./raster";
 import type { Source, Output } from "./pdf";
 import type { Job, Reply, PageSettings } from "./imageLayout";
 import { pdfName } from "./merge";
@@ -31,7 +32,8 @@ export function imagesToPdf(
         ),
       );
     };
-    worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+    worker.onmessage = ({ data }: MessageEvent<Reply | RasterRequest>) => {
+      if ("raster" in data) return encodeOnPage(data);
       if ("progress" in data) {
         progress(data.progress);
         return;

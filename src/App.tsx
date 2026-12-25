@@ -73,6 +73,10 @@ const info = {
     "Pilih alat, pilih file dari perangkat, lalu periksa pratinjau dan pengaturan. PDF yang dilindungi sandi belum didukung. Jika perangkat melambat, coba kurangi jumlah halaman.",
   Bahasa: "Bahasa Indonesia adalah bahasa yang tersedia saat ini.",
 };
+const description = document.querySelector<HTMLMetaElement>(
+  'meta[name="description"]',
+);
+const homeDescription = description?.content ?? "";
 const route = () => tools.findIndex((t) => location.pathname === "/" + t[0]);
 export default function App() {
   const [id, setId] = useState(route),
@@ -116,6 +120,8 @@ export default function App() {
     }
     document.title =
       id < 0 ? "DotPDF · Alat PDF gratis" : tools[id][1] + " · DotPDF";
+    if (description)
+      description.content = id < 0 ? homeDescription : tools[id][4];
     window.scrollTo(0, 0);
     window.addEventListener("popstate", pop);
     // Check containment before React swaps the menu icon and detaches the click target.

@@ -1,3 +1,4 @@
+import { encodeOnPage, type RasterRequest } from "./raster";
 import type { Output, Source } from "./pdf";
 import { pdfName } from "./merge";
 
@@ -50,7 +51,10 @@ export function compress(
       stop();
       reject(new Error("Kompresi tidak dapat dimulai. Coba lagi."));
     };
-    worker.onmessage = ({ data }: MessageEvent<CompressionMessage>) => {
+    worker.onmessage = ({
+      data,
+    }: MessageEvent<CompressionMessage | RasterRequest>) => {
+      if ("raster" in data) return encodeOnPage(data);
       if ("progress" in data) {
         progress(data.progress);
         return;
