@@ -9,33 +9,13 @@ import {
   Shrink,
 } from "lucide-react";
 import type { Output } from "./pdf";
+import { extension, openResult } from "./results";
 import "./Continue.css";
 
 const icons = [Files, Scissors, Shrink, FileImage, Photo, PenTool];
 // Tool ids in the order they are most likely to be useful.
 const forPdf = [2, 5, 0, 1, 4],
-  forImages = [3, 0],
-  types: Record<string, string> = {
-    pdf: "application/pdf",
-    jpg: "image/jpeg",
-    png: "image/png",
-  };
-const extension = (name: string) => name.split(".").pop() ?? "";
-
-async function openResult(out: Output, names: string[]) {
-  if (!out.files)
-    return [new File([out.blob], out.name, { type: out.blob.type })];
-  const { default: JSZip } = await import("jszip");
-  const zip = await JSZip.loadAsync(out.blob);
-  return Promise.all(
-    names.map(
-      async (name) =>
-        new File([await zip.file(name)!.async("blob")], name, {
-          type: types[extension(name)],
-        }),
-    ),
-  );
-}
+  forImages = [3, 0];
 
 export default function Continue({
   id,
