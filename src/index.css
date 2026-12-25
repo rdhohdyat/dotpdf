@@ -207,6 +207,9 @@ small,
   padding: clamp(20px, 4vh, 54px) 4.5% clamp(44px, 7vh, 82px);
   align-items: center;
 }
+.ripple {
+  opacity: 0;
+}
 .stack {
   grid-area: 1/2/3;
   max-width: 286px;
@@ -538,6 +541,49 @@ strong {
 
 /* Play once when a tool card becomes active. */
 @media (prefers-reduced-motion: no-preference) {
+  .stack {
+    --loop: 6s 1s infinite;
+  }
+  .stack :is(.cross, .ripple, .fold) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  /* Sheets land first. The loop then replaces the landing animation. */
+  .layer-top,
+  .layer-middle,
+  .layer-bottom {
+    transition: translate 0.35s ease-out;
+    animation: sheet-land 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  }
+  .layer-middle {
+    animation-delay: 0.14s;
+  }
+  .layer-bottom {
+    translate: calc(var(--x, 0) * -7px) calc(var(--y, 0) * -4px);
+    animation:
+      sheet-land 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.25) both,
+      stack-bottom var(--loop);
+  }
+  .layer-top {
+    translate: calc(var(--x, 0) * 9px) calc(var(--y, 0) * 5px);
+    animation:
+      sheet-land 0.7s 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.25) both,
+      stack-top var(--loop);
+  }
+  .stack .fold {
+    transform-origin: left bottom;
+    animation: fold-peel var(--loop);
+  }
+  .cross {
+    animation: cross-turn var(--loop);
+  }
+  .guides {
+    animation: guide-flow 1.2s linear infinite;
+  }
+  .ripple {
+    stroke: var(--red);
+    animation: stack-ripple var(--loop);
+  }
   .card:is(:hover, :focus-visible, :active) {
     .m0 svg:first-child path:first-child {
       animation: merge-sheet 560ms ease-in-out;
@@ -570,6 +616,103 @@ strong {
   }
 }
 
+/* Pull back, snap together, hold, then burst apart and settle. */
+@keyframes sheet-land {
+  from {
+    opacity: 0;
+    transform: translateY(-60px);
+  }
+}
+@keyframes stack-top {
+  0%,
+  100% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  18% {
+    transform: translateY(-8px);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  32%,
+  46% {
+    transform: translateY(38px);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  58% {
+    transform: translateY(-9px);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: translateY(3px);
+  }
+}
+@keyframes stack-bottom {
+  0%,
+  100% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  18% {
+    transform: translateY(6px);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  32%,
+  46% {
+    transform: translateY(-38px);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  58% {
+    transform: translateY(6px);
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes stack-ripple {
+  0%,
+  29% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  31% {
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  48%,
+  100% {
+    opacity: 0;
+    transform: scale(1.24, 1.9);
+  }
+}
+@keyframes cross-turn {
+  0%,
+  46% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1.4);
+  }
+  60%,
+  100% {
+    transform: rotate(90deg);
+  }
+}
+@keyframes fold-peel {
+  0%,
+  50%,
+  82%,
+  100% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  64% {
+    transform: scale(0.45, 0.6);
+  }
+}
+@keyframes guide-flow {
+  to {
+    stroke-dashoffset: -8;
+  }
+}
 @keyframes merge-sheet {
   38% {
     transform: translate(4px, -4px);

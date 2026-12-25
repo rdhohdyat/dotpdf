@@ -6,6 +6,7 @@ import {
   Check,
   Plus,
 } from "lucide-react";
+import { useEffect, useRef } from "react";
 export function Mark({ id }: { id: number }) {
   return (
     <span className={"mark m" + id} aria-hidden>
@@ -54,8 +55,20 @@ export function Mark({ id }: { id: number }) {
   );
 }
 export function Stack() {
+  const art = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    // Sheets shift with the mouse at different depths. CSS turns this off for reduced motion.
+    function follow(e: PointerEvent) {
+      if (e.pointerType !== "mouse") return;
+      const { style } = art.current!;
+      style.setProperty("--x", String((e.clientX / innerWidth) * 2 - 1));
+      style.setProperty("--y", String((e.clientY / innerHeight) * 2 - 1));
+    }
+    window.addEventListener("pointermove", follow);
+    return () => window.removeEventListener("pointermove", follow);
+  }, []);
   return (
-    <svg className="stack" viewBox="0 0 304 210" aria-hidden="true">
+    <svg ref={art} className="stack" viewBox="0 0 304 210" aria-hidden="true">
       <defs>
         {[14, 4, 3].map((s, i) => (
           <pattern
@@ -78,14 +91,36 @@ export function Stack() {
       </defs>
       <rect width="304" height="210" fill="url(#p0)" />
       <g stroke="currentColor" strokeWidth="1.3" fill="none">
-        <path d="M0 7h14M7 0v14M290 7h14M297 0v14M0 203h14M7 196v14M290 203h14M297 196v14" />
-        <path fill="white" d="M30 154L152 109l122 45-122 45z" />
-        <path fill="url(#p2)" d="M30 154L152 109l122 45-122 45z" />
-        <path fill="var(--bg)" d="M30 107L152 62l122 45-122 45z" />
-        <path fill="#ff3629" d="M30 59L152 14l78 28 44 17-122 45z" />
-        <path fill="url(#p1)" d="M30 59L152 14l78 28 44 17-122 45z" />
-        <path fill="white" stroke="black" d="M230 42v19l44-2z" />
+        {[
+          "M0 7h14M7 0v14",
+          "M290 7h14M297 0v14",
+          "M0 203h14M7 196v14",
+          "M290 203h14M297 196v14",
+        ].map((d) => (
+          <path key={d} className="cross" d={d} />
+        ))}
+        <path className="ripple" d="M30 107L152 62l122 45-122 45z" />
+        <g className="layer-bottom">
+          <path fill="white" d="M30 154L152 109l122 45-122 45z" />
+          <path fill="url(#p2)" d="M30 154L152 109l122 45-122 45z" />
+        </g>
         <path
+          className="layer-middle"
+          fill="var(--bg)"
+          d="M30 107L152 62l122 45-122 45z"
+        />
+        <g className="layer-top">
+          <path fill="#ff3629" d="M30 59L152 14l78 28 44 17-122 45z" />
+          <path fill="url(#p1)" d="M30 59L152 14l78 28 44 17-122 45z" />
+          <path
+            className="fold"
+            fill="white"
+            stroke="black"
+            d="M230 42v19l44-2z"
+          />
+        </g>
+        <path
+          className="guides"
           strokeDasharray="4 4"
           strokeWidth=".9"
           d="M64 21v156M152 0v210M230 24v158"
