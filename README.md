@@ -8,8 +8,8 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 
 | Alat | Yang bisa dilakukan |
 | --- | --- |
-| Gabung PDF | Urutkan dua PDF atau lebih, lalu simpan sebagai satu dokumen. |
-| Pisah PDF | Ambil halaman pilihan, pisahkan per rentang, atau buat satu PDF per halaman. |
+| Gabung PDF | Urutkan dua PDF atau gambar atau lebih, lalu simpan sebagai satu dokumen. |
+| Pisah PDF | Ambil halaman pilihan, pisahkan per rentang, atau buat satu PDF per halaman. PDF atau gambar yang ditambahkan menjadi halaman berikutnya. |
 | Kompres PDF | Perkecil ukuran PDF dengan pilihan Ringan, Seimbang, atau Maksimal. |
 | Gambar ke PDF | Susun JPG, PNG, atau WebP menjadi satu PDF. Putar gambar, atur kertas dan margin, lalu ketuk gambar untuk memeriksa pratinjau setiap halaman. |
 | PDF ke Gambar | Pilih halaman, atur resolusi dan kualitas JPG, lalu unduh satu JPG atau PNG maupun beberapa gambar dalam ZIP. |
@@ -22,6 +22,7 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 - DotPDF memproses dokumen dan tanda tangan di perangkat. Unduh hasil sebelum memuat ulang atau menutup tab karena sesi kerja tidak disimpan. Preferensi tema tersimpan di browser.
 - **Kompres PDF** mempertahankan teks yang sudah bisa dicari. Mode Ringan memadatkan struktur tanpa menurunkan kualitas gambar. Seimbang dan Maksimal juga memperkecil gambar yang didukung. Gambar dengan transparansi, filter khusus, atau lebih dari 16 megapiksel dilewati saat pengodean ulang. Jika hasil tidak lebih kecil, DotPDF menawarkan file asli. Dokumen dengan tanda tangan digital yang terdeteksi tidak diproses agar tanda tangan tidak rusak.
 - **PDF ke Gambar** menggunakan resolusi 72, 144, atau 216 dpi saat merender halaman. Periksa ukuran piksel di bawah pratinjau. Gambar dibatasi hingga 16 megapiksel dan 8.192 piksel per sisi. Jika memilih halaman `2,4` dalam format PNG, ZIP berisi `halaman-002.png` dan `halaman-004.png`.
+- **Gabung PDF** dan **Pisah PDF** menerima JPG, PNG, dan WebP. Setiap gambar otomatis menjadi satu halaman A4 dengan margin kecil. Gunakan **Gambar ke PDF** untuk mengatur kertas, margin, atau rotasi.
 - **Gambar ke PDF** mengikuti orientasi foto dan menggunakan latar putih untuk area transparan. Pilih A4 untuk ukuran cetak atau Sesuai gambar untuk mengikuti dimensi gambar. Gambar besar diperkecil secara proporsional hingga maksimal 16 megapiksel dan 8.192 piksel per sisi saat konversi.
 - **Tanda Tangan** menambahkan gambar tanpa sertifikat digital. Gambar unggahan diperkecil jika sisi terpanjang melebihi 2.048 piksel. Gunakan PNG transparan agar latar gambar tidak menutupi teks. Simpan PDF asli karena perubahan bisa memengaruhi tanda tangan digital yang sudah ada.
 - PDF yang memerlukan kata sandi belum didukung. PDF yang bisa dibuka tetapi dilindungi dari perubahan hanya dapat dipakai di **PDF ke Gambar**. Ukuran dokumen yang dapat diproses bergantung pada memori perangkat.
@@ -47,6 +48,7 @@ Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://
 | `npm test` | Buat build dan jalankan semua tes di Chrome lokal. |
 | `npm run test:qa` | Uji alur lengkap enam alat, navigasi, dan privasi di Chrome lokal. |
 | `npm run test:compatibility` | Uji gambar berprofil warna ICC, PDF yang dilindungi dari perubahan, dan font CJK yang tidak tertanam. |
+| `npm run test:mixed` | Uji penambahan gambar di Gabung PDF dan Pisah PDF. |
 | `npm run test:sign` | Uji gambar, sentuhan, zoom, penempatan dan pembatalan di Chrome lokal. Jika `pdftoppm` dari Poppler tersedia di PATH, tes juga membandingkan posisi hasil dengan pratinjau. |
 | `npm run test:pdf-to-images` | Uji dimensi, rotasi, kualitas JPG, isi ZIP dan pembatalan ekspor di Chrome lokal. |
 | `npm run test:images` | Buat build dan uji urutan gambar, orientasi foto, pratinjau, dan hasil PDF di Chrome lokal. |

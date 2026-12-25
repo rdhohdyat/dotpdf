@@ -346,6 +346,13 @@ h2 {
   justify-content: space-between;
   margin-bottom: 32px;
 }
+.heading-actions {
+  display: flex;
+  gap: 10px;
+}
+.heading-actions:empty {
+  display: none;
+}
 .heading p {
   font-size: 18px;
   width: 100%;

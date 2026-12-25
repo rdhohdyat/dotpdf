@@ -20,11 +20,12 @@ import { PagePicker, GroupPreview } from "./PagePicker";
 import { compress, type Level } from "./compress";
 import { CompressionOptions, SizeComparison } from "./Compression";
 import ImagePreview from "./ImagePreview";
-import { imagesToPdf } from "./imagesToPdf";
+import { imageAsPdf, imagesToPdf } from "./imagesToPdf";
 import { pdfToImages, imageName } from "./pdfToImages";
 import { signPdf } from "./signPdf";
 import Sign from "./Sign";
 import {
+  imageTypes,
   isEncrypted,
   read,
   release,
@@ -213,6 +214,9 @@ export default function Editor({
     exporting = id === 4,
     choosingPages = splitting || exporting,
     many = image || merging,
+    // These tools also take images, which become PDF pages when they are added.
+    mixed = merging || splitting,
+    adding = many || splitting,
     sign = id === 5,
     namedPdf = merging || compressing || image || sign,
     first = items[0],
@@ -243,7 +247,7 @@ export default function Editor({
   }
   async function load(files: FileList | null) {
     if (!files?.length || busy) return;
-    if (!many && files.length > 1) {
+    if (!adding && files.length > 1) {
       fail("Pilih satu PDF saja.");
       return;
     }
@@ -272,7 +276,10 @@ export default function Editor({
           rejected.push(file.name + " kosong.");
           continue;
         }
-        const item = await read(file, image);
+        const item = await read(
+          mixed ? await imageAsPdf(file, abort.signal, wait) : file,
+          image,
+        );
         if (item.pdf && !exporting && (await isEncrypted(item.pdf))) {
           release(item);
           rejected.push(
@@ -294,7 +301,7 @@ export default function Editor({
         added.push(item);
       } catch (reason) {
         rejected.push(
-          image
+          image || (mixed && file.type.startsWith("image/"))
             ? file.name +
                 " tidak bisa dibaca. Gunakan gambar JPG, PNG, atau WebP."
             : file.name +
@@ -305,9 +312,53 @@ export default function Editor({
       }
     }
     if (abort.signal.aborted) return;
+    let list = [...items, ...added];
+    if (splitting && added.length && list.length > 1) {
+      // Pages are picked from one document, so append the new files to it.
+      try {
+        const { blob, count } = await merge(list, "gabung", abort.signal, wait);
+        const joined = await read(
+          new File([blob], list[0].file.name, { type: "application/pdf" }),
+          false,
+        );
+        if (abort.signal.aborted) {
+          release(joined);
+          return;
+        }
+        if (first) {
+          const last = count === total + 1 ? count : total + 1 + "-" + count;
+          range(
+            pageCount === total && opt.mode === "select" && groups.length === 1
+              ? "1-" + count
+              : [input.trim(), last].filter(Boolean).join(","),
+          );
+        }
+        for (const s of list) {
+          session.current.delete(s);
+          release(s);
+        }
+        session.current.add(joined);
+        list = [joined];
+      } catch (reason) {
+        if (abort.signal.aborted) return;
+        for (const s of added) {
+          session.current.delete(s);
+          release(s);
+        }
+        controller.current = null;
+        fail(
+          reason instanceof Error
+            ? reason.message
+            : "File gagal ditambahkan. Coba lagi.",
+        );
+        wait("");
+        return;
+      }
+    }
     if (!first && added.length) {
       const item = added[0];
-      range(item.count === 1 ? "1" : "1-" + item.count);
+      const { count } = list[0];
+      range(count === 1 ? "1" : "1-" + count);
       rename(
         item.file.name.replace(/\.[^.]*$/, "") +
           ["-gabung", "-pisah", "-kompres", "", "", "-ttd"][id],
@@ -316,7 +367,7 @@ export default function Editor({
     if (rejected.length)
       fail(rejected.join(" ") + " Pilih ulang file yang bermasalah.");
     controller.current = null;
-    replace([...items, ...added]);
+    replace(list);
     wait("");
   }
   function move(from: number, to: number) {
@@ -428,9 +479,12 @@ export default function Editor({
       <input
         type="file"
         hidden
-        multiple={many}
+        multiple={adding}
         ref={picker}
-        accept={image ? "image/png,image/jpeg,image/webp" : "application/pdf"}
+        accept={[
+          ...(image ? [] : ["application/pdf"]),
+          ...(image || mixed ? imageTypes : []),
+        ].join(",")}
         onChange={(e) => {
           void load(e.target.files);
           e.target.value = "";
@@ -442,35 +496,37 @@ export default function Editor({
           {title}
           <b />
         </h1>
-        {first && (choosingPages || sign) && (
-          <button
-            className="outline"
-            onClick={() => {
-              release(first);
-              session.current.delete(first);
-              replace([]);
-              fail("");
-            }}
-          >
-            Ganti file
-          </button>
-        )}
-        {first && many && (
-          <button
-            className={image ? "outline add-images" : "outline"}
-            aria-label={image ? "Tambah gambar" : undefined}
-            onClick={() => picker.current?.click()}
-          >
-            <Plus />
-            {image ? (
-              <>
-                Tambah<span>gambar</span>
-              </>
-            ) : (
-              "Tambah file"
-            )}
-          </button>
-        )}
+        <div className="heading-actions">
+          {first && (choosingPages || sign) && (
+            <button
+              className="outline"
+              onClick={() => {
+                release(first);
+                session.current.delete(first);
+                replace([]);
+                fail("");
+              }}
+            >
+              Ganti file
+            </button>
+          )}
+          {first && adding && (
+            <button
+              className={image ? "outline add-images" : "outline"}
+              aria-label={image ? "Tambah gambar" : undefined}
+              onClick={() => picker.current?.click()}
+            >
+              <Plus />
+              {image ? (
+                <>
+                  Tambah<span>gambar</span>
+                </>
+              ) : (
+                "Tambah file"
+              )}
+            </button>
+          )}
+        </div>
         <p>
           {!first
             ? desc
@@ -499,22 +555,27 @@ export default function Editor({
           >
             <Stamp />
             <h2 className="desk">
-              Tarik dan lepas {image ? "gambar" : "file PDF"} di sini
+              Tarik dan lepas{" "}
+              {image ? "gambar" : mixed ? "PDF atau gambar" : "file PDF"} di
+              sini
             </h2>
             <h2 className="mob">
-              Pilih {image ? "gambar" : "PDF"} dari perangkatmu
+              Pilih {image ? "gambar" : mixed ? "PDF atau gambar" : "PDF"} dari
+              perangkatmu
             </h2>
             <p className="desk">atau</p>
             <button className="primary" onClick={() => picker.current?.click()}>
               <Folder />
-              {image ? "Pilih gambar" : "Pilih file PDF"}
+              {image ? "Pilih gambar" : mixed ? "Pilih file" : "Pilih file PDF"}
             </button>
             <p>
               {image
                 ? "JPG, PNG, atau WebP"
-                : many
-                  ? "Pilih minimal 2 file PDF."
-                  : "Pilih satu file PDF."}
+                : merging
+                  ? "Pilih minimal 2 file. PDF, JPG, PNG, atau WebP."
+                  : splitting
+                    ? "PDF, JPG, PNG, atau WebP. Beberapa file akan digabung dulu."
+                    : "Pilih satu file PDF."}
             </p>
           </section>
           <small>
@@ -529,11 +590,11 @@ export default function Editor({
             (sign ? "signing" : merging ? "merging" : image ? "images" : "")
           }
           onDragOver={(e) => {
-            if (many && e.dataTransfer.types.includes("Files"))
+            if (adding && e.dataTransfer.types.includes("Files"))
               e.preventDefault();
           }}
           onDrop={(e) => {
-            if (many && e.dataTransfer.files.length) {
+            if (adding && e.dataTransfer.files.length) {
               e.preventDefault();
               void load(e.dataTransfer.files);
             }
@@ -827,7 +888,7 @@ export default function Editor({
             </label>
             {merging && items.length < 2 && (
               <p className="hint">
-                Tambahkan satu PDF lagi untuk menggabungkan file.
+                Tambahkan satu PDF atau gambar lagi untuk menggabungkan file.
               </p>
             )}
             {((namedPdf && !pdfName(name)) ||
@@ -855,6 +916,11 @@ export default function Editor({
                     : title}
               {!sign && <ArrowRight />}
             </button>
+            {mixed && (
+              <p className="hint">
+                Gambar yang ditambahkan otomatis menjadi halaman A4.
+              </p>
+            )}
             {(merging || splitting || sign) && (
               <p className="hint">
                 Formulir interaktif dan tanda tangan digital mungkin tidak

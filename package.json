@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
     "test:compatibility": "npm run build && node --test tests/compatibility.test.mjs",
+    "test:mixed": "npm run build && node --test tests/mixed.test.mjs",
     "test:qa": "npm run build && node --test tests/qa.test.mjs",
     "test:sign": "npm run build && node --test tests/sign.test.mjs",
     "test:pdf-to-images": "npm run build && node --test tests/pdf-to-images.test.mjs",

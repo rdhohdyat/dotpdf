@@ -5,6 +5,7 @@ import {
 } from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 GlobalWorkerOptions.workerSrc = worker;
+export const imageTypes = ["image/png", "image/jpeg", "image/webp"];
 export type Source = {
   file: File;
   pdf?: PDFDocumentProxy;
@@ -49,8 +50,7 @@ export async function render(pdf: PDFDocumentProxy, n: number, width: number) {
 }
 export async function read(file: File, image: boolean): Promise<Source> {
   if (image) {
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-      throw Error();
+    if (!imageTypes.includes(file.type)) throw Error();
     const bitmap = await createImageBitmap(file, {
       imageOrientation: "from-image",
     });
