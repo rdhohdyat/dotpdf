@@ -24,7 +24,7 @@ DotPDF adalah aplikasi web gratis untuk mengolah PDF langsung di browser, tanpa 
 - **PDF ke Gambar** menggunakan resolusi 72, 144, atau 216 dpi saat merender halaman. Periksa ukuran piksel di bawah pratinjau. Gambar dibatasi hingga 16 megapiksel dan 8.192 piksel per sisi. Jika memilih halaman `2,4` dalam format PNG, ZIP berisi `halaman-002.png` dan `halaman-004.png`.
 - **Gambar ke PDF** mengikuti orientasi foto dan menggunakan latar putih untuk area transparan. Pilih A4 untuk ukuran cetak atau Sesuai gambar untuk mengikuti dimensi gambar. Gambar besar diperkecil secara proporsional hingga maksimal 16 megapiksel dan 8.192 piksel per sisi saat konversi.
 - **Tanda Tangan** menambahkan gambar tanpa sertifikat digital. Gambar unggahan diperkecil jika sisi terpanjang melebihi 2.048 piksel. Gunakan PNG transparan agar latar gambar tidak menutupi teks. Simpan PDF asli karena perubahan bisa memengaruhi tanda tangan digital yang sudah ada.
-- PDF yang memerlukan kata sandi belum didukung. Ukuran dokumen yang dapat diproses bergantung pada memori perangkat.
+- PDF yang memerlukan kata sandi belum didukung. PDF yang bisa dibuka tetapi dilindungi dari perubahan hanya dapat dipakai di **PDF ke Gambar**. Ukuran dokumen yang dapat diproses bergantung pada memori perangkat.
 
 ## Menjalankan proyek secara lokal
 
@@ -44,6 +44,9 @@ Buka alamat yang ditampilkan Vite di terminal, biasanya [localhost:5173](http://
 | `npm run dev` | Jalankan server pengembangan dengan pembaruan otomatis. |
 | `npm run lint` | Periksa kode dengan ESLint. |
 | `npm run build` | Periksa tipe TypeScript dan buat berkas produksi di `dist/`. |
+| `npm test` | Buat build dan jalankan semua tes di Chrome lokal. |
+| `npm run test:qa` | Uji alur lengkap enam alat, navigasi, dan privasi di Chrome lokal. |
+| `npm run test:compatibility` | Uji gambar berprofil warna ICC, PDF yang dilindungi dari perubahan, dan font CJK yang tidak tertanam. |
 | `npm run test:sign` | Uji gambar, sentuhan, zoom, penempatan dan pembatalan di Chrome lokal. Jika `pdftoppm` dari Poppler tersedia di PATH, tes juga membandingkan posisi hasil dengan pratinjau. |
 | `npm run test:pdf-to-images` | Uji dimensi, rotasi, kualitas JPG, isi ZIP dan pembatalan ekspor di Chrome lokal. |
 | `npm run test:images` | Buat build dan uji urutan gambar, orientasi foto, pratinjau, dan hasil PDF di Chrome lokal. |

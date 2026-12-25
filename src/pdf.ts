@@ -67,6 +67,9 @@ export async function read(file: File, image: boolean): Promise<Source> {
   const task = getDocument({
     data: await file.arrayBuffer(),
     isEvalSupported: false,
+    // Needed for Chinese, Japanese and Korean fonts that are not embedded.
+    cMapUrl: new URL(import.meta.env.BASE_URL + "cmaps/", location.origin).href,
+    cMapPacked: true,
   });
   try {
     const pdf = await task.promise;
@@ -81,6 +84,11 @@ export async function read(file: File, image: boolean): Promise<Source> {
     await task.destroy();
     throw e;
   }
+}
+// PDF.js opens files that only restrict editing, but pdf-lib cannot process them.
+export async function isEncrypted(pdf: PDFDocumentProxy) {
+  const { info } = await pdf.getMetadata();
+  return !!(info as { EncryptFilterName?: string | null }).EncryptFilterName;
 }
 export function release(s: Source) {
   if (s.pdf) void s.pdf.destroy();
