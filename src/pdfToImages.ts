@@ -132,7 +132,12 @@ export async function pdfToImages(
   }
   progress("Menyiapkan ZIP…");
   try {
-    return { name: name + ".zip", count, blob: await archive(files, signal) };
+    return {
+      name: name + ".zip",
+      count,
+      files: files.map((f) => f.name),
+      blob: await archive(files, signal),
+    };
   } catch {
     signal.throwIfAborted();
     throw Error("ZIP gagal dibuat. Coba pilih lebih sedikit halaman.");

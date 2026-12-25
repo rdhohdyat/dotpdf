@@ -1,3 +1,4 @@
+import { decodeImage } from "./pdfImage";
 import { encodeBitmap } from "./raster";
 import {
   PDFDocument,
@@ -5,9 +6,8 @@ import {
   PDFName,
   PDFNumber,
   PDFDict,
-  PDFArray,
 } from "pdf-lib";
-import type { CompressionJob, CompressionMessage } from "./compress";
+import type { CompressionJob, CompressionMessage, Level } from "./compress";
 
 function send(message: CompressionMessage) {
   self.postMessage(message);
@@ -19,112 +19,17 @@ const profiles = {
   maximum: { longestSide: 1450, quality: 0.58 },
 };
 
-// Decode only plain 8-bit samples. Limit inflated data to the declared pixel count.
-async function samples(stream: PDFRawStream, size: number) {
-  const data = stream.getContents();
-  if (!stream.dict.has(key("Filter")))
-    return data.length === size ? data : null;
-  const reader = new Blob([new Uint8Array(data)])
-    .stream()
-    .pipeThrough(new DecompressionStream("deflate"))
-    .getReader();
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    if (offset + value.length > size) {
-      await reader.cancel();
-      return null;
-    }
-    bytes.set(value, offset);
-    offset += value.length;
-  }
-  return offset === size ? bytes : null;
-}
-
-// Return the number of color channels for spaces whose samples can be kept as is.
-function channels(color: unknown) {
-  if (color === key("DeviceRGB")) return 3;
-  if (color === key("DeviceGray")) return 1;
-  if (!(color instanceof PDFArray) || color.lookup(0) !== key("ICCBased"))
-    return;
-  const profile = color.lookup(1);
-  if (!(profile instanceof PDFRawStream)) return;
-  const count = profile.dict.lookup(key("N"));
-  if (!(count instanceof PDFNumber)) return;
-  const n = count.asNumber();
-  return n === 1 || n === 3 ? n : undefined;
-}
-
-async function decodeImage(
-  stream: PDFRawStream,
-  width: number,
-  height: number,
-  gray: boolean,
-) {
-  const filter = stream.dict.lookup(key("Filter"));
-  if (filter === key("DCTDecode")) {
-    const blob = new Blob([new Uint8Array(stream.getContents())], {
-      type: "image/jpeg",
-    });
-    // The PDF color space applies, so ignore any profile inside the JPEG.
-    return createImageBitmap(blob, {
-      imageOrientation: "none",
-      colorSpaceConversion: "none",
-    });
-  }
-  if (filter && filter !== key("FlateDecode")) return null;
-  const pixels = await samples(stream, width * height * (gray ? 1 : 3));
-  if (!pixels) return null;
-  const image = new ImageData(width, height);
-  for (let i = 0, j = 0; i < image.data.length; i += 4) {
-    const r = pixels[j++];
-    image.data[i] = r;
-    image.data[i + 1] = gray ? r : pixels[j++];
-    image.data[i + 2] = gray ? r : pixels[j++];
-    image.data[i + 3] = 255;
-  }
-  return createImageBitmap(image);
-}
-
+// Return the smaller image, or whether the original format cannot be handled.
 async function optimizeImage(
   stream: PDFRawStream,
   profile: typeof profiles.balanced,
-) {
-  const { dict } = stream;
-  const color = dict.lookup(key("ColorSpace"));
-  const components = channels(color);
-  if (!components) return;
-  // Preserve transparency, custom decoding, indexed colors and other nonstandard images.
-  if (
-    [
-      "Mask",
-      "SMask",
-      "ImageMask",
-      "Decode",
-      "DecodeParms",
-      "Alternates",
-      "F",
-    ].some((k) => dict.has(key(k)))
-  )
-    return;
-  const number = (k: string) =>
-    dict.lookupMaybe(key(k), PDFNumber)?.asNumber() ?? 0;
-  const width = number("Width"),
-    height = number("Height");
-  if (
-    number("BitsPerComponent") !== 8 ||
-    width < 1 ||
-    height < 1 ||
-    width * height > 16000000 ||
-    stream.getContentsSize() < 8192
-  )
-    return;
-  const bitmap = await decodeImage(stream, width, height, components === 1);
-  if (!bitmap) return;
+): Promise<PDFRawStream | "kept" | "unsupported"> {
+  if (stream.getContentsSize() < 8192) return "kept";
+  const decoded = await decodeImage(stream);
+  if (!decoded) return "unsupported";
+  const { bitmap, colorSpace } = decoded;
   try {
-    if (bitmap.width !== width || bitmap.height !== height) return;
+    const { width, height } = bitmap;
     const ratio = Math.min(1, profile.longestSide / Math.max(width, height));
     const targetWidth = Math.max(1, Math.round(width * ratio)),
       targetHeight = Math.max(1, Math.round(height * ratio));
@@ -136,18 +41,41 @@ async function optimizeImage(
       type: "image/jpeg",
       quality: profile.quality,
     });
-    if (jpg.type !== "image/jpeg" || jpg.size >= stream.getContentsSize())
-      return;
-    const updated = dict.clone();
+    if (jpg.type !== "image/jpeg") return "unsupported";
+    if (jpg.size >= stream.getContentsSize()) return "kept";
+    // Transparency stays in its own mask, which may keep a higher resolution.
+    const updated = stream.dict.clone();
+    updated.delete(key("DecodeParms"));
+    updated.delete(key("Decode"));
     updated.set(key("Filter"), key("DCTDecode"));
-    // Canvas always writes three channels. Keep an RGB profile with its samples.
-    if (components === 1) updated.set(key("ColorSpace"), key("DeviceRGB"));
+    updated.set(key("ColorSpace"), colorSpace);
+    updated.set(key("BitsPerComponent"), PDFNumber.of(8));
     updated.set(key("Width"), PDFNumber.of(targetWidth));
     updated.set(key("Height"), PDFNumber.of(targetHeight));
     return PDFRawStream.of(updated, new Uint8Array(await jpg.arrayBuffer()));
   } finally {
     bitmap.close();
   }
+}
+
+// Explain an unchanged size, so people know whether another mode can help.
+function explain(level: Level, images: number, unsupported: number) {
+  if (!images)
+    return "PDF ini tidak berisi gambar yang bisa diperkecil. Isinya terutama teks dan font.";
+  if (level === "light")
+    return "Mode Ringan tidak mengubah gambar. Coba Seimbang atau Maksimal.";
+  const tip = level === "balanced" ? " Coba mode Maksimal." : "";
+  if (unsupported === images)
+    return "Format gambar di PDF ini belum bisa diperkecil.";
+  if (unsupported)
+    return (
+      unsupported +
+      " dari " +
+      images +
+      " gambar memakai format yang belum bisa diperkecil. Sisanya sudah ringkas." +
+      tip
+    );
+  return "Gambar di PDF ini sudah ringkas." + tip;
 }
 
 self.onmessage = async ({
@@ -172,7 +100,9 @@ self.onmessage = async ({
           : [],
       ),
     );
-    let index = 0;
+    const visible = images.filter(([, obj]) => !masks.has(obj)).length;
+    let index = 0,
+      unsupported = 0;
     for (const [ref, obj] of objects) {
       if (
         obj instanceof PDFDict &&
@@ -187,19 +117,24 @@ self.onmessage = async ({
       }
       if (!(obj instanceof PDFRawStream)) continue;
       const dict = obj.dict;
-      if (dict.lookup(key("Subtype")) === key("Image") && level !== "light") {
+      if (
+        dict.lookup(key("Subtype")) === key("Image") &&
+        level !== "light" &&
+        !masks.has(obj)
+      ) {
         send({
           progress:
-            "Mengoptimalkan gambar " + ++index + " dari " + images.length + "…",
+            "Mengoptimalkan gambar " + ++index + " dari " + visible + "…",
         });
-        if (masks.has(obj)) continue;
         try {
           const smaller = await optimizeImage(obj, profiles[level]);
-          if (smaller) {
+          if (smaller instanceof PDFRawStream) {
             doc.context.assign(ref, smaller);
             continue;
           }
+          if (smaller === "unsupported") unsupported++;
         } catch {
+          unsupported++;
           // Keep original image bytes when the browser cannot decode this format.
         }
       }
@@ -224,6 +159,7 @@ self.onmessage = async ({
     });
     send({
       blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+      note: explain(level, visible, unsupported),
     });
   } catch {
     send({

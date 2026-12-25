@@ -22,7 +22,7 @@ export const levels = [
 export type Level = (typeof levels)[number]["id"];
 export type CompressionJob = { file: File; count: number; level: Level };
 export type CompressionMessage =
-  { progress: string } | { error: string } | { blob: Blob };
+  { progress: string } | { error: string } | { blob: Blob; note: string };
 
 export function compress(
   source: Source,
@@ -68,7 +68,7 @@ export function compress(
       resolve(
         data.blob.size < file.size
           ? { name: pdfName(name) + ".pdf", count, blob: data.blob }
-          : { name: file.name, count, blob: file },
+          : { name: file.name, count, blob: file, note: data.note },
       );
     };
     worker.postMessage({ file, count, level } satisfies CompressionJob);

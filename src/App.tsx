@@ -85,6 +85,8 @@ export default function App() {
     [topic, setTopic] = useState<keyof typeof info>("Tentang");
   const modal = useRef<HTMLDialogElement>(null);
   const dirty = useRef(false);
+  // Files passed from one tool's result to the next tool.
+  const [carried, carry] = useState<File[]>([]);
   function show(t: keyof typeof info) {
     toggle(false);
     setTopic(t);
@@ -106,6 +108,7 @@ export default function App() {
         return;
       }
       dirty.current = false;
+      carry([]);
       setId(route());
       toggle(false);
     }
@@ -155,6 +158,7 @@ export default function App() {
           )
             return;
           dirty.current = false;
+          carry([]);
           history.pushState(null, "", path);
           setId(n);
         }}
@@ -250,6 +254,14 @@ export default function App() {
                 "back",
               )}
               onDirty={(v) => (dirty.current = v)}
+              carried={carried}
+              titles={tools.map((t) => t[1])}
+              next={(n, files) => {
+                dirty.current = false;
+                carry(files);
+                history.pushState(null, "", "/" + tools[n][0]);
+                setId(n);
+              }}
             />
           </Suspense>
         )}
