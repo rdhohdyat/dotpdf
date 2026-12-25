@@ -32,6 +32,7 @@ import { pdfToImages, imageName } from "./pdfToImages";
 import { signPdf } from "./signPdf";
 import Sign from "./Sign";
 import Continue from "./Continue";
+import Share from "./Share";
 import {
   imageTypes,
   isEncrypted,
@@ -169,6 +170,7 @@ function Result({
           ? "Unduh file asli"
           : "Unduh " + out.name.split(".").pop()?.toUpperCase()}
       </a>
+      <Share out={out} />
       <div className="row">
         <button onClick={edit}>
           <ArrowLeft />

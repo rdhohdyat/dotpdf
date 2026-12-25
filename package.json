@@ -11,6 +11,7 @@
     "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
     "test:compatibility": "npm run build && node --test tests/compatibility.test.mjs",
     "test:continue": "npm run build && node --test tests/continue.test.mjs",
+    "test:share": "npm run build && node --test tests/share.test.mjs",
     "test:mixed": "npm run build && node --test tests/mixed.test.mjs",
     "test:sort": "npm run build && node --test tests/sort.test.mjs",
     "test:qa": "npm run build && node --test tests/qa.test.mjs",
