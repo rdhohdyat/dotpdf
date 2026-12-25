@@ -169,6 +169,15 @@ function Result({
     </section>
   );
 }
+const defaultSettings: Settings = {
+  mode: "select",
+  paper: "A4",
+  margin: 16,
+  orientation: "auto",
+  format: "jpg",
+  scale: 2,
+  quality: 75,
+};
 export default function Editor({
   id,
   title,
@@ -191,15 +200,7 @@ export default function Editor({
     [input, range] = useState(""),
     [ink, change] = useState<Ink[]>([]);
   const [level, choose] = useState<Level>("balanced");
-  const [opt, update] = useState<Settings>({
-    mode: "select",
-    paper: "A4",
-    margin: 16,
-    orientation: "auto",
-    format: "jpg",
-    scale: 2,
-    quality: 75,
-  });
+  const [opt, update] = useState<Settings>(defaultSettings);
   const picker = useRef<HTMLInputElement>(null),
     session = useRef(new Set<Source>()),
     drag = useRef(-1),
@@ -232,6 +233,9 @@ export default function Editor({
     onDirty(!!list.length);
     if (!list.length) {
       change([]);
+      update(defaultSettings);
+      range("");
+      rename("");
       choose("balanced");
       result(undefined);
     }
@@ -437,7 +441,6 @@ export default function Editor({
               session.current.delete(first);
               replace([]);
               fail("");
-              update({ ...opt, mode: "select" });
             }}
           >
             Ganti file

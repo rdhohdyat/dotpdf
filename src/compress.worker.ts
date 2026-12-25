@@ -1,3 +1,4 @@
+import { encodeBitmap } from "./raster";
 import {
   PDFDocument,
   PDFRawStream,
@@ -110,15 +111,13 @@ async function optimizeImage(
   try {
     if (bitmap.width !== width || bitmap.height !== height) return;
     const ratio = Math.min(1, profile.longestSide / Math.max(width, height));
-    const canvas = new OffscreenCanvas(
-      Math.max(1, Math.round(width * ratio)),
-      Math.max(1, Math.round(height * ratio)),
-    );
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const jpg = await canvas.convertToBlob({
+    const targetWidth = Math.max(1, Math.round(width * ratio)),
+      targetHeight = Math.max(1, Math.round(height * ratio));
+    const jpg = await encodeBitmap({
+      bitmap,
+      width: targetWidth,
+      height: targetHeight,
+      rotation: 0,
       type: "image/jpeg",
       quality: profile.quality,
     });
@@ -127,8 +126,8 @@ async function optimizeImage(
     const updated = dict.clone();
     updated.set(key("Filter"), key("DCTDecode"));
     updated.set(key("ColorSpace"), key("DeviceRGB"));
-    updated.set(key("Width"), PDFNumber.of(canvas.width));
-    updated.set(key("Height"), PDFNumber.of(canvas.height));
+    updated.set(key("Width"), PDFNumber.of(targetWidth));
+    updated.set(key("Height"), PDFNumber.of(targetHeight));
     return PDFRawStream.of(updated, new Uint8Array(await jpg.arrayBuffer()));
   } finally {
     bitmap.close();
